@@ -33,8 +33,6 @@ namespace FH.AssetBundleBuilder.Ed
             ABBuildContext context = new ABBuildContext()
             {
                 Target = target,
-                PipelineType = config.PipelineType,
-                BuilderParam = config.GetBuilderParam(target),
                 Fake = fake,
                 OutputDir = config.GetOutputDir(target),
 
@@ -102,45 +100,38 @@ namespace FH.AssetBundleBuilder.Ed
                 bundleMap.CheckAllAssetsInBundle(assetMap.GetAllObjects());
             }
 
-            //6. 生成
-            FileUtil.CreateDir(context.OutputDir);
-            using (new BuilderTimer($"{cur_step++}/{total_steps}. Build Bundles"))
-            {
-                if (fake)
-                {
-                    UnityEngine.Debug.Log("Fake Build");
-                }
-                else
-                {
-                    switch (config.PipelineType)
-                    {
-                        default:
-                        case EBuildPipeline.Legacy:
-                            _BuildABLegacy(context, bundleMap);
-                            break;
 
-                        case EBuildPipeline.SBP_Simple:
-                            _BuildABSbpSimple(context, bundleMap);
-                            break;
-
-                        case EBuildPipeline.SBP_Custom:
-                            _BuildABSbpCustom(context, bundleMap);
-                            break;
-                    }
-                }
-            }
-
-            //7. 生成 Graph
-            using (new BuilderTimer($"{cur_step++}/{total_steps}. Gen Graph"))
-            {
-                context.AssetGraph = AssetGraph.CreateFromBundleNodeMap(bundleMap);
-            }
-
-            //8. tags
+            // 6. 打tags
             using (new BuilderTimer($"{cur_step++}/{total_steps}. Add Tags"))
             {
                 ITagRuler tag_rule = config.GetTagRuler(context);
-                _BuildTags(context, tag_rule);
+                List<string> asset_list = new List<string>(100);
+                foreach (var bundle in bundleMap.GetAllNodes())
+                {
+                    string bundle_name = bundle.GetNodeName(false);
+                    asset_list.Clear();
+                    foreach (AssetObj asset in bundle)
+                    {
+                        asset_list.Add(asset.FilePath);
+                    }
+                    tag_rule.GenTags(context, bundle_name, asset_list, bundle.Tags);
+                }
+
+                bundleMap.BuildTags();
+            }
+
+            //7. 生成
+            FileUtil.CreateDir(context.OutputDir);
+            using (new BuilderTimer($"{cur_step++}/{total_steps}. Build Bundles"))
+            {
+                IBundleBuilder bundleBuilder = config.BundleBuilder.CreateBuilder(context);
+                bundleBuilder.Build(context, bundleMap); 
+            }
+
+            //8. 生成 Graph
+            using (new BuilderTimer($"{cur_step++}/{total_steps}. Gen Graph"))
+            {
+                context.AssetGraph = AssetGraph.CreateFromBundleNodeMap(bundleMap);
             }
 
             //9. 后处理
@@ -154,47 +145,6 @@ namespace FH.AssetBundleBuilder.Ed
                     p.OnPostBuild(context);
                 }
                 return context;
-            }
-        }
-        private static void _BuildTags(ABBuildContext context, ITagRuler tag_rule)
-        {
-            List<string> asset_list = new List<string>();
-            HashSet<string>[] bundle_tag_array = new HashSet<string>[context.AssetGraph.Bundles.Count];
-            for (int i = 0; i < bundle_tag_array.Length; i++)
-                bundle_tag_array[i] = new HashSet<string>();
-
-            //给每个bundle 打上标签
-            {
-                HashSet<string> temp_tags = new HashSet<string>();
-                HashSet<int> temp_bundle_index_set = new HashSet<int>();
-
-                foreach (var bundle in context.AssetGraph.Bundles)
-                {
-                    asset_list.Clear();
-                    context.AssetGraph.GetAssetPathListInBundle(bundle.Index, asset_list);
-
-                    temp_tags.Clear();
-                    tag_rule.GetTags(context,bundle.Name, asset_list, temp_tags);
-
-                    temp_bundle_index_set.Clear();
-                    temp_bundle_index_set.Add(bundle.Index);
-                    context.AssetGraph.GetBundleAllDeps(bundle.Index, temp_bundle_index_set);
-
-                    foreach (int bundle_index in temp_bundle_index_set)
-                    {
-                        foreach (string tag in temp_tags)
-                            bundle_tag_array[bundle_index].Add(tag);
-                    }
-                }
-            }
-
-            List<string> tag_list = new List<string>();
-            foreach (var bundle in context.AssetGraph.Bundles)
-            {
-                tag_list.Clear();
-                tag_list.AddRange(bundle_tag_array[bundle.Index]);
-                tag_list.Sort();
-                bundle.Tags = tag_list.ToArray();
             }
         }
     }

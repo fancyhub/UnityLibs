@@ -21,11 +21,12 @@ namespace FH.AssetBundleBuilder.Ed
         private readonly string _Name = null;
         private string _NameWithGuid = null;
 
-        public bool _IsSceneNode = false;
+        internal bool _IsSceneNode = false;
 
-        public List<AssetObj> _main_objs = new List<AssetObj>();
-        public List<AssetObj> _dep_objs = new List<AssetObj>();
-        public HashSet<BundleNode> _dep_nodes = new HashSet<BundleNode>();
+        internal List<AssetObj> _main_objs = new List<AssetObj>();
+        internal List<AssetObj> _dep_objs = new List<AssetObj>();
+        internal HashSet<BundleNode> _dep_nodes = new HashSet<BundleNode>();
+        private HashSet<string> _tags;
 
         //运行时候需要处理的
         private bool _SortDirty = true;
@@ -33,6 +34,7 @@ namespace FH.AssetBundleBuilder.Ed
         public string FileHash { get; set; }
 
         public bool FlagNeedProcess { get; set; } = true;
+
 
         public BundleNode(string name)
         {
@@ -107,8 +109,6 @@ namespace FH.AssetBundleBuilder.Ed
             return false;
         }
 
-       
-
         public List<AssetObj> GetDepObjs()
         {
             return _dep_objs;
@@ -120,6 +120,17 @@ namespace FH.AssetBundleBuilder.Ed
             return _dep_nodes;
         }
 
+        public void GetAllDepNodes(HashSet<BundleNode> nodes)
+        {
+            foreach (var p in _dep_nodes)
+            {
+                if (nodes.Contains(p))
+                    continue;
+                nodes.Add(p);
+                p.GetAllDepNodes(nodes);
+            }
+        }
+
         public override string ToString()
         {
             if (null == _Name)
@@ -127,13 +138,17 @@ namespace FH.AssetBundleBuilder.Ed
             return _Name;
         }
 
-        public string GetNodeName()
+        public string GetNodeName(bool auto_gen_guid_name = true)
         {
             if (null != _Name)
                 return _Name;
 
+            if (!auto_gen_guid_name)
+                return null;
+
             if (null != _NameWithGuid)
                 return _NameWithGuid;
+
 
             _SortAssets();
             //在 _main_objs 里面找到最小的 guid作为名字
@@ -147,6 +162,43 @@ namespace FH.AssetBundleBuilder.Ed
             }
             return _NameWithGuid;
         }
+
+
+        public HashSet<string> Tags
+        {
+            get
+            {
+                if (_tags == null)
+                    _tags = new HashSet<string>();
+                return _tags;
+            }
+        }
+
+        public void AddTags(HashSet<string> other)
+        {
+            if (_tags == null)
+                _tags = new HashSet<string>();
+
+            foreach (var p in other)
+            {
+                _tags.Add(p);
+            }
+        }
+
+        public string[] GenTagsArray()
+        {
+            if (_tags == null || _tags.Count == 0)
+                return System.Array.Empty<string>();
+
+            List<string> ret = new List<string>(_tags.Count);
+            foreach (var p in _tags)
+            {
+                ret.Add(p);
+            }
+            ret.Sort();
+            return ret.ToArray();
+        }
+
 
         private List<string> _GetAllFiles()
         {
@@ -164,7 +216,7 @@ namespace FH.AssetBundleBuilder.Ed
             return file_list;
         }
 
-    
+
 
         public bool HasObject(AssetObj obj)
         {

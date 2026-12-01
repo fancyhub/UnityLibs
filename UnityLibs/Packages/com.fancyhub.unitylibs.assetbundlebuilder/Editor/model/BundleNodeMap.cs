@@ -10,7 +10,7 @@ using System.Collections.Generic;
 using System.Text;
 
 namespace FH.AssetBundleBuilder.Ed
-{ 
+{
     public partial class BundleNodeMap
     {
         private HashSet<BundleNode> _nodes_map = new HashSet<BundleNode>();
@@ -31,7 +31,21 @@ namespace FH.AssetBundleBuilder.Ed
             new BundleNodeMapBuilder(_nodes_map).Build();
         }
 
-        
+        public void BuildTags()
+        {
+            HashSet<BundleNode> tempNodes = new HashSet<BundleNode>();
+            foreach (var bundle_node in _nodes_map)
+            {
+                tempNodes.Clear();
+                bundle_node.GetAllDepNodes(tempNodes);
+
+                foreach (var dep_bundle_node in tempNodes)
+                {
+                    dep_bundle_node.AddTags(bundle_node.Tags);
+                }
+            }
+        }
+
         public void CheckAllAssetsInBundle(ICollection<AssetObj> allAssetObjs)
         {
             HashSet<string> file_list_from_obj = new HashSet<string>(allAssetObjs.Count);

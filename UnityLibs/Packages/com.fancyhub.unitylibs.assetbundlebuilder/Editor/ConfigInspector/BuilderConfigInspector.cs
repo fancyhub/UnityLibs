@@ -39,10 +39,17 @@ namespace FH.AssetBundleBuilder.Ed
             }
             EditorGUILayout.Space(10);
 
-            base.OnInspectorGUI();
+            //base.OnInspectorGUI();
 
+            
 
             _BuildDrawers();
+
+            serializedObject.Update();
+
+            GUIDrawerUtil.DrawAssetScriptField(target as AssetBundleBuilderConfig);
+            EditorGUILayout.PropertyField(serializedObject.FindProperty("_OutputDir"), true);
+
 
             EditorGUILayout.Space(10);
             _PreBuildDrawer.Draw("[Pre Build]");
@@ -67,7 +74,19 @@ namespace FH.AssetBundleBuilder.Ed
 
 
             EditorGUILayout.Space(10);
+            EditorGUILayout.TextField("[Builder]", EditorStyles.linkLabel);
+            GUIDrawerUtil.DrawHorizontalGUILine();
+            {
+                
+                var propBundleBuilder = serializedObject.FindProperty("BundleBuilder");
+                EditorGUILayout.PropertyField(propBundleBuilder, true);                
+                
+            }
+
+            EditorGUILayout.Space(10);
             _PostBuildDrawer.Draw("[Post Build]");
+
+            serializedObject.ApplyModifiedProperties();
         }
 
 
@@ -77,7 +96,7 @@ namespace FH.AssetBundleBuilder.Ed
 
             if (_AssetCollectDrawer == null)
             {
-                _AssetCollectDrawer = new InnerSOListDrawer<BuilderAssetCollector>(ref config.AssetCollector, AssetDatabase.GetAssetPath(target), "Add Asset Collector", (a)=>
+                _AssetCollectDrawer = new InnerSOListDrawer<BuilderAssetCollector>(ref config.AssetCollector, AssetDatabase.GetAssetPath(target), "Add Asset Collector", (a) =>
                 {
                     return (a.Enable ? "√" : "X") + " : " + a.GetType().Name;
                 });
@@ -118,5 +137,5 @@ namespace FH.AssetBundleBuilder.Ed
                 });
             }
         }
-    }
+    }     
 }

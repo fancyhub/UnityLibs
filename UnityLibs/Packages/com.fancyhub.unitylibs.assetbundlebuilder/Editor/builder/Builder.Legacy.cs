@@ -13,18 +13,31 @@ using UnityEditor;
 
 namespace FH.AssetBundleBuilder.Ed
 {
-    public static partial class Builder
-    {    
-        private static void _BuildABLegacy(ABBuildContext context, BundleNodeMap bundleMap)
+    public class BundleBuilderLegacy : IBundleBuilder
+    {
+        private BuilderParam _param;
+        public BundleBuilderLegacy(BuilderParam par)
+        {
+            _param = par;
+        }
+
+        public void Build(ABBuildContext context, BundleNodeMap bundleMap)
         {
             var buildInfoList = bundleMap.GenAssetBundleBuildList_Legacy();
-            var unityManifest = UnityEditor.BuildPipeline.BuildAssetBundles(context.OutputDir, buildInfoList, context.BuilderParam.BuildOptions, context.Target);
+            var unityManifest = UnityEditor.BuildPipeline.BuildAssetBundles(context.OutputDir, buildInfoList, _param.BuildOptions, context.Target);
 
             foreach (var p in bundleMap.GetAllNodes())
             {
                 p.FileHash = unityManifest.GetAssetBundleHash(p.GetNodeName()).ToString();
             }
-            
+        }
+    }
+
+    public class BundleBuilderFake : IBundleBuilder
+    {
+        public void Build(ABBuildContext context, BundleNodeMap bundleMap)
+        {
+            UnityEngine.Debug.Log("Fake Build");
         }
     }
 

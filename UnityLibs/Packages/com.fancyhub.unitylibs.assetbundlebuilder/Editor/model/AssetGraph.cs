@@ -172,6 +172,7 @@ namespace FH.AssetBundleBuilder.Ed
                     }
                     bundle.Assets = temp_assets.ToArray();
                     bundle.FileHash = p.FileHash;
+                    bundle.Tags = p.GenTagsArray();
                 }
 
                 bundles_list.Sort((a, b) => a.Name.CompareTo(b.Name));

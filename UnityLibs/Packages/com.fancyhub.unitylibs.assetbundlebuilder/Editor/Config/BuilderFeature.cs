@@ -16,8 +16,6 @@ namespace FH.AssetBundleBuilder.Ed
     public class ABBuildContext
     {
         public BuildTarget Target;
-        public EBuildPipeline PipelineType;
-        public BuilderParam BuilderParam;
         public bool Fake;
         public string OutputDir;
 
@@ -117,7 +115,7 @@ namespace FH.AssetBundleBuilder.Ed
     /// </summary>
     public interface ITagRuler
     {
-        public void GetTags(ABBuildContext context, string bundle_name, List<string> assets_list, HashSet<string> out_tags);
+        public void GenTags(ABBuildContext context, string bundle_name, List<string> assets_list, HashSet<string> out_tags);
     }
 
     /// <summary>
@@ -133,7 +131,12 @@ namespace FH.AssetBundleBuilder.Ed
             return this;
         }
 
-        public abstract void GetTags(ABBuildContext context, string bundle_name, List<string> assets_list, HashSet<string> out_tags);
+        public abstract void GenTags(ABBuildContext context, string bundle_name, List<string> assets_list, HashSet<string> out_tags);
+    }
+
+    public interface IBundleBuilder
+    {
+        public void Build(ABBuildContext context, BundleNodeMap bundleMap);
     }
 
 

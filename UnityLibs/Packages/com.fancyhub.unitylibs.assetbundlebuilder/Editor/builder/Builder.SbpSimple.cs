@@ -13,26 +13,35 @@ using UnityEditor;
 
 namespace FH.AssetBundleBuilder.Ed
 {
-#if !ENABLE_SBP
-    public static partial class Builder
+    public partial class BundleBuilderSbpSimple: IBundleBuilder
     {
-        private static void _BuildABSbpSimple(BuildContext context, BundleNodeMap bundleMap)
-        {            
+        private BuilderParam _param;
+        public BundleBuilderSbpSimple(BuilderParam par)
+        {
+            _param = par;
+        }
+    }
+
+#if !ENABLE_SBP
+    public class partial BundleBuilderSbpSimple : IBundleBuilder
+    {
+        public void Build(ABBuildContext context, BundleNodeMap bundleMap)
+        {
             throw new NotImplementedException();
         }
     }
 #else
 
-    public static partial class Builder
+    public partial class BundleBuilderSbpSimple : IBundleBuilder
     {
-        private static void _BuildABSbpSimple(ABBuildContext context, BundleNodeMap bundleMap)
+        public void Build(ABBuildContext context, BundleNodeMap bundleMap)
         {
             var sbp_tasks = UnityEditor.Build.Pipeline.DefaultBuildTasks.Create(UnityEditor.Build.Pipeline.DefaultBuildTasks.Preset.AssetBundleCompatible);
 
 
             var sbp_content = bundleMap.GenBundleBuildContent_SbpSimple();
 
-            var sbp_param = context.BuilderParam.SBPParam.ToSbpParam(context.Target,context.OutputDir);
+            var sbp_param = _param.SBPParam.ToSbpParam(context.Target,context.OutputDir);
             var exitCode = UnityEditor.Build.Pipeline.ContentPipeline.BuildAssetBundles(
                 sbp_param,
                 sbp_content,

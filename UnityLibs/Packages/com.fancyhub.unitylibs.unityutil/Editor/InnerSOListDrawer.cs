@@ -12,6 +12,38 @@ using UnityEditor;
 
 namespace FH.Ed
 {  
+    public static class GUIDrawerUtil
+    {
+        public static void DrawHorizontalGUILine(int height = 1)
+        {
+            GUILayout.Space(4);
+
+            Rect rect = GUILayoutUtility.GetRect(10, height, GUILayout.ExpandWidth(true));
+            rect.height = height;
+            rect.xMin = 0;
+            rect.xMax = EditorGUIUtility.currentViewWidth;
+
+            Color lineColor = new Color(0.10196f, 0.10196f, 0.10196f, 1);
+            EditorGUI.DrawRect(rect, lineColor);
+            GUILayout.Space(4);
+        }
+
+        public static void DrawAssetScriptField(UnityEngine.ScriptableObject target)
+        {
+            var script = MonoScript.FromScriptableObject(target );
+
+            using (new EditorGUI.DisabledScope(true))
+            {
+                EditorGUILayout.ObjectField(
+                    "Script",
+                    script,
+                    typeof(MonoScript),
+                    false
+                );
+            }
+        }
+    }
+
     public class InnerSOListDrawer<T> where T : ScriptableObject
     {
         private string _ButtonName;
@@ -158,7 +190,7 @@ namespace FH.Ed
 
             //4. 渲染
             EditorGUILayout.TextField(title, EditorStyles.linkLabel);
-            DrawHorizontalGUILine();
+            GUIDrawerUtil.DrawHorizontalGUILine();
             EditorGUI.indentLevel++;
             foreach (var p in _List)
             {
@@ -174,19 +206,7 @@ namespace FH.Ed
             }
         }
 
-        private static void DrawHorizontalGUILine(int height = 1)
-        {
-            GUILayout.Space(4);
-
-            Rect rect = GUILayoutUtility.GetRect(10, height, GUILayout.ExpandWidth(true));
-            rect.height = height;
-            rect.xMin = 0;
-            rect.xMax = EditorGUIUtility.currentViewWidth;
-
-            Color lineColor = new Color(0.10196f, 0.10196f, 0.10196f, 1);
-            EditorGUI.DrawRect(rect, lineColor);
-            GUILayout.Space(4);
-        }
+      
 
         private GenericMenu _GenericMenu;
         private GenericMenu _GetGenericMenu()

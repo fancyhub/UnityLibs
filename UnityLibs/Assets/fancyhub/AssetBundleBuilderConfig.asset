@@ -153,47 +153,6 @@ MonoBehaviour:
   m_Name: AssetBundleBuilderConfig
   m_EditorClassIdentifier: 
   _OutputDir: ProjTemp/Build/Output/{Target}
-  PipelineType: 2
-  Android:
-    BuildOptions: 13056
-    SBPParam:
-      Compression: 2
-      BuildFlags: 0
-      ScriptOptions: 0
-      UseCache: 0
-      CacheServerHost: 
-      CacheServerPort: 8126
-      WriteLinkXML: 1
-  IOS:
-    BuildOptions: 768
-    SBPParam:
-      Compression: 3
-      BuildFlags: 0
-      ScriptOptions: 0
-      UseCache: 1
-      CacheServerHost: 
-      CacheServerPort: 8126
-      WriteLinkXML: 0
-  Windows:
-    BuildOptions: 13056
-    SBPParam:
-      Compression: 2
-      BuildFlags: 0
-      ScriptOptions: 0
-      UseCache: 1
-      CacheServerHost: 
-      CacheServerPort: 8126
-      WriteLinkXML: 0
-  OSX:
-    BuildOptions: 768
-    SBPParam:
-      Compression: 3
-      BuildFlags: 0
-      ScriptOptions: 0
-      UseCache: 1
-      CacheServerHost: 
-      CacheServerPort: 8126
-      WriteLinkXML: 0
   AssetCollector:
   - {fileID: 2025067351490501056}
   - {fileID: 8874996120352380956}
@@ -211,6 +170,48 @@ MonoBehaviour:
   - {fileID: -285979145751056945}
   - {fileID: 7091622530271296509}
   - {fileID: -7189807817530061608}
+  BundleBuilder:
+    PipelineType: 1
+    Android:
+      BuildOptions: 768
+      SBPParam:
+        Compression: 3
+        BuildFlags: 0
+        ScriptOptions: 0
+        UseCache: 1
+        CacheServerHost: 
+        CacheServerPort: 8126
+        WriteLinkXML: 0
+    IOS:
+      BuildOptions: 768
+      SBPParam:
+        Compression: 3
+        BuildFlags: 0
+        ScriptOptions: 0
+        UseCache: 1
+        CacheServerHost: 
+        CacheServerPort: 8126
+        WriteLinkXML: 0
+    Windows:
+      BuildOptions: 768
+      SBPParam:
+        Compression: 3
+        BuildFlags: 0
+        ScriptOptions: 0
+        UseCache: 1
+        CacheServerHost: 
+        CacheServerPort: 8126
+        WriteLinkXML: 0
+    OSX:
+      BuildOptions: 768
+      SBPParam:
+        Compression: 3
+        BuildFlags: 0
+        ScriptOptions: 0
+        UseCache: 1
+        CacheServerHost: 
+        CacheServerPort: 8126
+        WriteLinkXML: 0
   PreBuild:
   - {fileID: -7376883222277061226}
   - {fileID: 8404584807897614919}

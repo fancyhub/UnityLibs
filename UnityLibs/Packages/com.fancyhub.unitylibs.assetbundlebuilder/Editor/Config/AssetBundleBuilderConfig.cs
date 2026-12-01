@@ -12,13 +12,8 @@ using UnityEngine;
 using FH.Ed;
 
 namespace FH.AssetBundleBuilder.Ed
-{
-    public enum EBuildPipeline
-    {
-        Legacy,
-        SBP_Simple,
-        SBP_Custom,
-    }
+{    
+
     [CreateAssetMenu(fileName = "AssetBundleBuilderConfig", menuName = "fancyhub/AssetBundleBuilderConfig")]
     public class AssetBundleBuilderConfig : ScriptableObject
     {
@@ -27,12 +22,6 @@ namespace FH.AssetBundleBuilder.Ed
 
         [SerializeField]
         private string _OutputDir = "ProjTemp/Build/Output/{Target}";
-
-        public EBuildPipeline PipelineType = EBuildPipeline.Legacy;
-        public BuilderParam Android;
-        public BuilderParam IOS;
-        public BuilderParam Windows;
-        public BuilderParam OSX;
 
 
         public string GetOutputDir(UnityEditor.BuildTarget target)
@@ -45,6 +34,8 @@ namespace FH.AssetBundleBuilder.Ed
 
         [HideInInspector] public List<BuilderBundleRuler> BundleRulers = new List<BuilderBundleRuler>();
         [HideInInspector] public List<BuilderTagRuler> TagRulers = new List<BuilderTagRuler>();
+
+        public BundleBuilder BundleBuilder = new BundleBuilder();
 
         [HideInInspector] public List<BuilderPreBuild> PreBuild = new List<BuilderPreBuild>();
 
@@ -68,12 +59,12 @@ namespace FH.AssetBundleBuilder.Ed
 
         public IBundleRuler GetBundleRuler(ABBuildContext context)
         {
-            return new BuilderBundleRulerGroup(BundleRulers,context);
+            return new BuilderBundleRulerGroup(BundleRulers, context);
         }
 
         public ITagRuler GetTagRuler(ABBuildContext context)
         {
-            return new BuilderTagRulerGroup(TagRulers,context);
+            return new BuilderTagRulerGroup(TagRulers, context);
         }
 
         public static AssetBundleBuilderConfig GetDefault()
@@ -88,23 +79,6 @@ namespace FH.AssetBundleBuilder.Ed
             return _Default;
         }
 
-        public BuilderParam GetBuilderParam(UnityEditor.BuildTarget target)
-        {
-            switch (target)
-            {
-                case BuildTarget.Android:
-                    return Android;
-                case BuildTarget.iOS:
-                    return IOS;
-                case BuildTarget.StandaloneWindows:
-                case BuildTarget.StandaloneWindows64:
-                    return Windows;
-                case BuildTarget.StandaloneOSX:
-                    return OSX;
-                default:
-                    throw new NotImplementedException($"平台 {target} 未实现");
-            }
-        }
 
         private sealed class BuilderTagRulerGroup : ITagRuler
         {
@@ -124,11 +98,11 @@ namespace FH.AssetBundleBuilder.Ed
                     }
                 }
             }
-            public void GetTags(ABBuildContext context, string bundle_name, List<string> assets_list, HashSet<string> out_tags)
+            public void GenTags(ABBuildContext context, string bundle_name, List<string> assets_list, HashSet<string> out_tags)
             {
                 foreach (var p in _Rulers)
                 {
-                    p.GetTags(context,bundle_name, assets_list, out_tags);
+                    p.GenTags(context, bundle_name, assets_list, out_tags);
                 }
             }
         }
@@ -192,6 +166,7 @@ namespace FH.AssetBundleBuilder.Ed
 
             public List<(string path, string address)> GetAllAssets(ABBuildContext context)
             {
+                //1. 先获得所有list
                 List<List<(string path, string address)>> temp = new List<List<(string path, string address)>>();
                 int count = 0;
                 foreach (var p in _Collectors)
@@ -202,15 +177,89 @@ namespace FH.AssetBundleBuilder.Ed
                     temp.Add(t);
                     count += t.Count;
                 }
-                List<(string path, string address)> ret = new List<(string path, string address)>(count);
+
+
+                //2. 只保留一份
+                Dictionary<string, string> tempDict = new Dictionary<string, string>(temp.Count);
                 foreach (var p in temp)
                 {
-                    ret.AddRange(p);
+                    foreach (var p2 in p)
+                    {
+                        tempDict[p2.path] = p2.address;
+                    }
+                }
+
+                //3. 生成最终的列表
+                List<(string path, string address)> ret = new List<(string path, string address)>(tempDict.Count);
+                foreach (var p in tempDict)
+                {
+                    ret.Add((p.Key, p.Value));
                 }
                 return ret;
             }
         }
     }
+        
+
+    [Serializable]
+    public class BundleBuilder
+    {
+        public enum EBuildPipeline
+        {
+            Legacy,
+            SBP_Simple,
+            SBP_Custom,
+        }
+
+        public EBuildPipeline PipelineType = EBuildPipeline.Legacy;
+        public BuilderParam Android;
+        public BuilderParam IOS;
+        public BuilderParam Windows;
+        public BuilderParam OSX;
+
+        public BuilderParam GetBuilderParam(UnityEditor.BuildTarget target)
+        {
+            switch (target)
+            {
+                case BuildTarget.Android:
+                    return Android;
+                case BuildTarget.iOS:
+                    return IOS;
+                case BuildTarget.StandaloneWindows:
+                case BuildTarget.StandaloneWindows64:
+                    return Windows;
+                case BuildTarget.StandaloneOSX:
+                    return OSX;
+                default:
+                    throw new NotImplementedException($"平台 {target} 未实现");
+            }
+        }
+
+        public IBundleBuilder CreateBuilder(ABBuildContext context)
+        {
+            if (context.Fake)
+                return new BundleBuilderFake();
+
+            BuilderParam p = GetBuilderParam(context.Target);
+
+            switch (PipelineType)
+            {
+                case EBuildPipeline.Legacy:
+                    return new BundleBuilderLegacy(p);
+
+                case EBuildPipeline.SBP_Simple:
+                    return new BundleBuilderSbpSimple(p);
+
+                case EBuildPipeline.SBP_Custom:
+                    return new BundleBuilderSbpCustom(p);
+
+                default:
+                    return null;
+            }
+        }
+    }
+
+
 
     [Serializable]
     public partial class BuilderParam

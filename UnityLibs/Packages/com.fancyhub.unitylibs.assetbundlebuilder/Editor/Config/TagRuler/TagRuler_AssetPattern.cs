@@ -37,7 +37,7 @@ namespace FH.AssetBundleBuilder.Ed
             return base.GetTagRuler(context);
         }
 
-        public override void GetTags(ABBuildContext context, string bundle_name, List<string> assets_list, HashSet<string> out_tags)
+        public override void GenTags(ABBuildContext context, string bundle_name, List<string> assets_list, HashSet<string> out_tags)
         {
             if (!_IsMatch(assets_list))
                 return;
