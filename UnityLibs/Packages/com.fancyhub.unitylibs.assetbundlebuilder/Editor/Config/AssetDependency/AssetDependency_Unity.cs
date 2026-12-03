@@ -25,7 +25,7 @@ namespace FH.AssetBundleBuilder.Ed
 
         public UnityDependencyUtil _UnityDepCollection;
         private AssetDependencyCache _UnityDepCache;
-        public AtlasUtil _AtlasUtil;
+        public AtlasDependencyUtil _AtlasUtil;
         public Dictionary<string, List<string>> _ShaderDeps;
 
 
@@ -39,7 +39,7 @@ namespace FH.AssetBundleBuilder.Ed
             _UnityDepCache = AssetDependencyCache.Create();
             _UnityDepCollection = new UnityDependencyUtil(_UnityDepCache, IgnoreAssetPathList, IngoreExtList);
 
-            _AtlasUtil = new AtlasUtil();
+            _AtlasUtil = new AtlasDependencyUtil();
             List<string> atlas_dir = new List<string>();
             foreach (var p in AtlasDirs)
             {
@@ -68,9 +68,8 @@ namespace FH.AssetBundleBuilder.Ed
             }
             else if (asset_type == EAssetObjType.texture)
             {
-                var ret = new List<string>();
-                _AtlasUtil.GetSpriteDependency(asset_path, ret);
-                return ret;
+                var ret = _AtlasUtil.ProcessDependency(asset_path, false, null);
+                return ret == null ? new List<string>(0) : new List<string>(ret);
             }
             else if (asset_type == EAssetObjType.shader)
             {
