@@ -13,7 +13,7 @@ namespace FH.AssetBundleBuilder.Ed
     /// <summary>
     /// 根据配置来确定该包所对应的tags
     /// </summary>
-    public class TagRuler_AssetTagConfig : BuilderTagRuler
+    public class TagRuler_AssetTagConfig : BuilderTagRuler, ITagRuler
     {
         public AssetsInputConfig Config;
 
@@ -21,10 +21,11 @@ namespace FH.AssetBundleBuilder.Ed
         {
             if (Config == null)
                 return null;
-            return base.GetTagRuler(context);
+            Config.BuildCache(context.StartTime);
+            return this;
         }
 
-        public override void GenTags(ABBuildContext context, string bundle_name, List<string> assets_list, HashSet<string> out_tags)
+        public void GenTags(ABBuildContext context, string bundle_name, List<string> assets_list, HashSet<string> out_tags)
         {            
             foreach (var p in assets_list)
             {

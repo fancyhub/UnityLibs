@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: PreBuild_UIResMap
   m_EditorClassIdentifier: 
   Enable: 1
+  BuildPipeline: 1
 --- !u!114 &-7376883222277061226
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -54,6 +55,7 @@ MonoBehaviour:
   m_Name: PostBuild_SaveBunldeMgrManifest
   m_EditorClassIdentifier: 
   Enable: 1
+  Pipeline: 1
 --- !u!114 &-6210324049705765230
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -86,6 +88,20 @@ MonoBehaviour:
   PatternList:
   - Pattern: '*'
     IgnoreCase: 0
+--- !u!114 &-5515288773380149099
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 85840a423e1993942984fac96c6afd20, type: 3}
+  m_Name: PreBuild_BuildAtlas
+  m_EditorClassIdentifier: 
+  Enable: 0
+  BuildPipeline: 1
 --- !u!114 &-4920360229105867983
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -117,6 +133,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f74e6240d98962e43ab7dff39234b46f, type: 3}
   m_Name: AssetDependency_Unity
   m_EditorClassIdentifier: 
+  BuildPipeline: 5
   IgnoreAssetPathList: []
   IngoreExtList:
   - .dll
@@ -171,7 +188,7 @@ MonoBehaviour:
   - {fileID: 7091622530271296509}
   - {fileID: -7189807817530061608}
   BundleBuilder:
-    PipelineType: 1
+    BuildType: 0
     Android:
       BuildOptions: 768
       SBPParam:
@@ -216,6 +233,7 @@ MonoBehaviour:
   - {fileID: -7376883222277061226}
   - {fileID: 8404584807897614919}
   - {fileID: -8942801126092589279}
+  - {fileID: -5515288773380149099}
   PostBuild:
   - {fileID: -6210324049705765230}
   - {fileID: -7057009503913387643}
@@ -256,6 +274,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   Enable: 1
   Config: {fileID: 11400000, guid: 5fafba931ae9d5d4a98a3e3b776e2834, type: 2}
+  BuildPipeline: 5
 --- !u!114 &2444237901325711262
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -268,6 +287,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2bc42b6e097e5bf4480b9dcf8800fae1, type: 3}
   m_Name: AssetDependency_Fake
   m_EditorClassIdentifier: 
+  BuildPipeline: 2
   GraphPath: ProjTemp/Build/Output/{Target}/graph.json
 --- !u!114 &4093512310837149485
 MonoBehaviour:
@@ -313,6 +333,7 @@ MonoBehaviour:
   m_Name: AssetCollector_Fake
   m_EditorClassIdentifier: 
   Enable: 1
+  BuildPipeline: 2
   GraphPath: ProjTemp/Build/Output/{Target}/graph.json
 --- !u!114 &7091622530271296509
 MonoBehaviour:
@@ -343,6 +364,7 @@ MonoBehaviour:
   m_Name: PreBuild_AssetsInputConfig
   m_EditorClassIdentifier: 
   Enable: 0
+  BuildPipeline: 1
   Config: {fileID: 11400000, guid: 5fafba931ae9d5d4a98a3e3b776e2834, type: 2}
 --- !u!114 &8874996120352380956
 MonoBehaviour:
@@ -357,6 +379,7 @@ MonoBehaviour:
   m_Name: AssetCollector_Folder
   m_EditorClassIdentifier: 
   Enable: 0
+  BuildPipeline: 1
   Folders:
   - Folder:
       Path: Assets/Res

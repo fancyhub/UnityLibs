@@ -26,17 +26,28 @@ namespace FH.AssetBundleBuilder.Ed
 
         public override void OnInspectorGUI()
         {
-            if (UnityEngine.GUILayout.Button("Build Asset Bundle"))
+            UnityEngine.GUILayout.BeginHorizontal();
             {
-                AssetBundleBuilderConfig configTarget = target as AssetBundleBuilderConfig;
-                Builder.Build(configTarget, EditorUserBuildSettings.activeBuildTarget);
-            }
+                if (UnityEngine.GUILayout.Button("Build Normal"))
+                {
+                    AssetBundleBuilderConfig configTarget = target as AssetBundleBuilderConfig;
+                    Builder.Build(configTarget, EditorUserBuildSettings.activeBuildTarget, EBuildPipeline.Normal);
+                }
 
-            if (UnityEngine.GUILayout.Button("Build Asset Bundle Fake"))
-            {
-                AssetBundleBuilderConfig configTarget = target as AssetBundleBuilderConfig;
-                Builder.Build(configTarget, EditorUserBuildSettings.activeBuildTarget, true);
+                if (UnityEngine.GUILayout.Button("Build Simulate"))
+                {
+                    AssetBundleBuilderConfig configTarget = target as AssetBundleBuilderConfig;
+                    Builder.Build(configTarget, EditorUserBuildSettings.activeBuildTarget, EBuildPipeline.Simulate);
+                }
+
+                if (UnityEngine.GUILayout.Button("Build Fake"))
+                {
+                    AssetBundleBuilderConfig configTarget = target as AssetBundleBuilderConfig;
+                    Builder.Build(configTarget, EditorUserBuildSettings.activeBuildTarget, EBuildPipeline.Fake);
+                }                
             }
+            UnityEngine.GUILayout.EndHorizontal();
+
             EditorGUILayout.Space(10);
 
             //base.OnInspectorGUI();
@@ -49,6 +60,10 @@ namespace FH.AssetBundleBuilder.Ed
 
             GUIDrawerUtil.DrawAssetScriptField(target as AssetBundleBuilderConfig);
             EditorGUILayout.PropertyField(serializedObject.FindProperty("_OutputDir"), true);
+            if (UnityEngine.GUILayout.Button("OpenDir"))
+            {
+                EditorUtility.RevealInFinder(((AssetBundleBuilderConfig)target).GetOutputDir());
+            }
 
 
             EditorGUILayout.Space(10);

@@ -15,20 +15,20 @@ namespace FH.AssetBundleBuilder.Ed
     /// <summary>
     /// 依赖收集工具
     /// </summary>
-    public class AssetDependency_Fake : BuilderAssetDependency, IAssetDependency
+    public class AssetDependency_Graph : BuilderAssetDependency, IAssetDependency
     {
+        public EBuildPipelineMask BuildPipeline = EBuildPipelineMask.Fake;
         public string GraphPath = "";
 
         private List<AssetGraph.Asset> _Assets;
         private Dictionary<string, AssetGraph.Asset> _DictAssets;
-
-        public override bool IsFake()
-        {
-            return true;
-        }
+        
 
         public override IAssetDependency GetAssetDependency(ABBuildContext context)
         {
+            if (!context.IsSuit(BuildPipeline))
+                return null;
+
             var file_path = GraphPath.Replace("{Target}", context.Target.Ext2DirName());
             AssetGraph graph = AssetGraph.LoadFromFile(file_path);
             _Assets = graph.Assets;
@@ -38,7 +38,7 @@ namespace FH.AssetBundleBuilder.Ed
             return this;
         }
 
-        public override List<string> CollectDirectDeps(string asset_path, EAssetObjType asset_type)
+        public List<string> CollectDirectDeps(string asset_path, EAssetObjType asset_type)
         {
             if (_DictAssets == null)
                 return new List<string>();
@@ -54,7 +54,7 @@ namespace FH.AssetBundleBuilder.Ed
             return deps;
         }
 
-        public override string FileGuid(string path)
+        public string FileGuid(string path)
         {
             if (_DictAssets == null)
                 return "no_guid";
@@ -66,7 +66,7 @@ namespace FH.AssetBundleBuilder.Ed
         }
 
 
-        public override void OnFinishCollect()
+        public void OnFinishCollect()
         {
         }
     }

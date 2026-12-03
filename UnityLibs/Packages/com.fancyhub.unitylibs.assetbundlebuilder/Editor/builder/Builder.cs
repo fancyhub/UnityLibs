@@ -19,7 +19,7 @@ namespace FH.AssetBundleBuilder.Ed
         public static void Build()
         {
             AssetBundleBuilderConfig config = AssetBundleBuilderConfig.GetDefault();
-            Build(config, EditorUserBuildSettings.activeBuildTarget);
+            Build(config, EditorUserBuildSettings.activeBuildTarget, EBuildPipeline.Normal);
         }
 
         [MenuItem("Tools/FancyHub/Res/AssetBundle/Asset Graph Viewer")]
@@ -28,13 +28,15 @@ namespace FH.AssetBundleBuilder.Ed
             AssetGraphViewWindow.Open();
         }
 
-        public static ABBuildContext Build(AssetBundleBuilderConfig config, UnityEditor.BuildTarget target, bool fake = false)
+        public static ABBuildContext Build(AssetBundleBuilderConfig config, UnityEditor.BuildTarget target, EBuildPipeline pipeline = EBuildPipeline.Normal)
         {
             ABBuildContext context = new ABBuildContext()
             {
                 Target = target,
-                Fake = fake,
+                Pipeline = pipeline,
                 OutputDir = config.GetOutputDir(target),
+
+                StartTime = DateTime.Now,
 
                 AssetGraph = null,
             };
@@ -125,7 +127,7 @@ namespace FH.AssetBundleBuilder.Ed
             using (new BuilderTimer($"{cur_step++}/{total_steps}. Build Bundles"))
             {
                 IBundleBuilder bundleBuilder = config.BundleBuilder.CreateBuilder(context);
-                bundleBuilder.Build(context, bundleMap); 
+                bundleBuilder.Build(context, bundleMap);
             }
 
             //8. 生成 Graph

@@ -18,14 +18,15 @@ namespace FH.AssetBundleBuilder.Ed
     /// </summary>
     public sealed class AssetDependencyCache
     {
-        private const int CacheVersion = 1;
+        // v2: 依赖存 GUID，读时通过 GUIDToAssetPath 还原当前路径，文件移动不破缓存。
+        private const int CacheVersion = 2;
         private const string DefaultCachePath =
             "Library/FancyHub/AssetBundleBuilder/asset_dependency_cache.bytes";
 
         private sealed class Record
         {
             public string DependencyHash;
-            public string[] Dependencies;
+            public string[] DependencyGuids;
         }
 
         private readonly string _cachePath;
@@ -75,10 +76,10 @@ namespace FH.AssetBundleBuilder.Ed
                         writer.Write(pair.Key);
                         writer.Write(pair.Value.DependencyHash ?? string.Empty);
 
-                        var dependencies = pair.Value.Dependencies ?? Array.Empty<string>();
-                        writer.Write(dependencies.Length);
-                        foreach (var dependency in dependencies)
-                            writer.Write(dependency ?? string.Empty);
+                        var guids = pair.Value.DependencyGuids ?? Array.Empty<string>();
+                        writer.Write(guids.Length);
+                        foreach (var guid in guids)
+                            writer.Write(guid ?? string.Empty);
                     }
                 }
 
@@ -108,19 +109,20 @@ namespace FH.AssetBundleBuilder.Ed
             if (_records.TryGetValue(assetPath, out var record)
                 && string.Equals(record.DependencyHash, dependencyHash, StringComparison.Ordinal))
             {
-                return record.Dependencies ?? Array.Empty<string>();
+                return ResolveGuidsToPaths(record.DependencyGuids);
             }
+
+            string[] currentPaths = AssetDatabase.GetDependencies(assetPath, false);
+            string[] currentGuids = ConvertPathsToGuids(currentPaths);
 
             record = new Record
             {
                 DependencyHash = dependencyHash,
-                Dependencies = AssetDatabase.GetDependencies(assetPath, false)
-                    .Select(NormalizeAssetPath)
-                    .ToArray()
+                DependencyGuids = currentGuids,
             };
             _records[assetPath] = record;
             _dirty = true;
-            return record.Dependencies;
+            return currentPaths.Select(NormalizeAssetPath).ToArray();
         }         
 
         private void Load()
@@ -133,8 +135,10 @@ namespace FH.AssetBundleBuilder.Ed
                 using (var stream = File.OpenRead(_cachePath))
                 using (var reader = new BinaryReader(stream))
                 {
-                    if (reader.ReadInt32() != CacheVersion)
+                    int version = reader.ReadInt32();
+                    if (version != CacheVersion && version != 1)
                         return;
+                    bool isV1 = (version == 1);
 
                     var count = reader.ReadInt32();
                     for (var i = 0; i < count; i++)
@@ -143,16 +147,29 @@ namespace FH.AssetBundleBuilder.Ed
                         var record = new Record
                         {
                             DependencyHash = reader.ReadString(),
-                            Dependencies = new string[reader.ReadInt32()]
                         };
 
-                        for (var j = 0; j < record.Dependencies.Length; j++)
-                            record.Dependencies[j] = NormalizeAssetPath(reader.ReadString());
+                        int depCount = reader.ReadInt32();
+                        var entries = new string[depCount];
+                        for (var j = 0; j < depCount; j++)
+                            entries[j] = reader.ReadString();
+
+                        if (isV1)
+                        {
+                            // v1 旧格式存的是路径，升级为 GUID；清空 hash 强制下次 miss 重查
+                            record.DependencyGuids = ConvertPathsToGuids(entries);
+                            record.DependencyHash = string.Empty;
+                            _dirty = true;
+                        }
+                        else
+                        {
+                            record.DependencyGuids = entries;
+                        }
 
                         _records[path] = record;
                     }
                 }
-                _dirty = false;
+                // v1 升级后保持 _dirty = true，确保升级结果写入磁盘
             }
             catch (Exception exception)
             {
@@ -165,6 +182,59 @@ namespace FH.AssetBundleBuilder.Ed
         private static string NormalizeAssetPath(string path)
         {
             return string.IsNullOrEmpty(path) ? string.Empty : path.Replace('\\', '/');
+        }
+
+        private static string[] ConvertPathsToGuids(string[] paths)
+        {
+            if (paths == null || paths.Length == 0)
+                return Array.Empty<string>();
+
+            var result = new string[paths.Length];
+            for (int i = 0; i < paths.Length; i++)
+            {
+                string path = NormalizeAssetPath(paths[i]);
+                string guid = AssetDatabase.AssetPathToGUID(path);
+                result[i] = string.IsNullOrEmpty(guid) ? path : guid;
+            }
+            return result;
+        }
+
+        private static string[] ResolveGuidsToPaths(string[] guids)
+        {
+            if (guids == null || guids.Length == 0)
+                return Array.Empty<string>();
+
+            var result = new string[guids.Length];
+            for (int i = 0; i < guids.Length; i++)
+            {
+                string entry = guids[i];
+                if (string.IsNullOrEmpty(entry))
+                {
+                    result[i] = string.Empty;
+                    continue;
+                }
+
+                if (entry.Length == 32 && IsHexString(entry))
+                {
+                    string path = AssetDatabase.GUIDToAssetPath(entry);
+                    result[i] = string.IsNullOrEmpty(path) ? entry : NormalizeAssetPath(path);
+                }
+                else
+                {
+                    result[i] = entry;
+                }
+            }
+            return result;
+        }
+
+        private static bool IsHexString(string s)
+        {
+            foreach (char c in s)
+            {
+                if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')))
+                    return false;
+            }
+            return true;
         }
     }
 }

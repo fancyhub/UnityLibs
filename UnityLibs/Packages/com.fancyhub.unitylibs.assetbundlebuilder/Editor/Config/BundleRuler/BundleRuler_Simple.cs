@@ -13,13 +13,18 @@ namespace FH.AssetBundleBuilder.Ed
     /// <summary>
     /// 通过通配符来匹配asset_path , 确定包名
     /// </summary>
-    public class BundleRuler_Simple : BuilderBundleRuler
+    public class BundleRuler_Simple : BuilderBundleRuler, IBundleRuler
     {
         public string BundleName;
         public bool OnlyExportFile = true;
         public List<PatternSearch> PatternList = new List<PatternSearch>();
 
-        public override string GetBundleName(ABBuildContext context, string asset_path, EAssetObjType asset_type, bool need_export)
+        public override IBundleRuler GetBundleRuler(ABBuildContext context)
+        {
+            return this;
+        }
+
+        public string GetBundleName(ABBuildContext context, string asset_path, EAssetObjType asset_type, bool need_export)
         {
             if (!need_export && OnlyExportFile)
                 return null;

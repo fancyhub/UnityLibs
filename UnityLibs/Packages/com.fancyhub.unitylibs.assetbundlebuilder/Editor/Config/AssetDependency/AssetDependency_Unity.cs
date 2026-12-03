@@ -17,6 +17,8 @@ namespace FH.AssetBundleBuilder.Ed
     /// </summary>
     public class AssetDependency_Unity : BuilderAssetDependency, IAssetDependency
     {
+        public EBuildPipelineMask BuildPipeline = EBuildPipelineMask.Normal | EBuildPipelineMask.Simulate;
+
         public List<string> IgnoreAssetPathList = new List<string>();
         public List<string> IngoreExtList = new List<string>() { ".dll", ".cs" };
         public AssetPath<UnityEditor.DefaultAsset>[] AtlasDirs = new AssetPath<UnityEditor.DefaultAsset>[0];
@@ -26,13 +28,14 @@ namespace FH.AssetBundleBuilder.Ed
         public AtlasUtil _AtlasUtil;
         public Dictionary<string, List<string>> _ShaderDeps;
 
-        public override bool IsFake()
-        {
-            return false;
-        }
+
+
 
         public override IAssetDependency GetAssetDependency(ABBuildContext context)
         {
+            if (!context.IsSuit(BuildPipeline))
+                return null;
+
             _UnityDepCache = AssetDependencyCache.Create();
             _UnityDepCollection = new UnityDependencyUtil(_UnityDepCache, IgnoreAssetPathList, IngoreExtList);
 
@@ -52,12 +55,12 @@ namespace FH.AssetBundleBuilder.Ed
             return this;
         }
 
-        public override string FileGuid(string path)
+        public string FileGuid(string path)
         {
             return UnityEditor.AssetDatabase.AssetPathToGUID(path);
         }
 
-        public override List<string> CollectDirectDeps(string asset_path, EAssetObjType asset_type)
+        public List<string> CollectDirectDeps(string asset_path, EAssetObjType asset_type)
         {
             if (asset_type == EAssetObjType.atlas)
             {
@@ -83,7 +86,7 @@ namespace FH.AssetBundleBuilder.Ed
             }
         }
 
-        public override void OnFinishCollect()
+        public void OnFinishCollect()
         {
             _UnityDepCache.Save();
         }

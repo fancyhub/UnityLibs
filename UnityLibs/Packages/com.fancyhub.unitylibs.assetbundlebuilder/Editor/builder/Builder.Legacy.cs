@@ -22,7 +22,7 @@ namespace FH.AssetBundleBuilder.Ed
         }
 
         public void Build(ABBuildContext context, BundleNodeMap bundleMap)
-        {
+        {            
             var buildInfoList = bundleMap.GenAssetBundleBuildList_Legacy();
             var unityManifest = UnityEditor.BuildPipeline.BuildAssetBundles(context.OutputDir, buildInfoList, _param.BuildOptions, context.Target);
 
@@ -35,9 +35,16 @@ namespace FH.AssetBundleBuilder.Ed
 
     public class BundleBuilderFake : IBundleBuilder
     {
+        private EBuildPipeline _pipeline;
+        public BundleBuilderFake(EBuildPipeline pipeline)
+        {
+            _pipeline = pipeline;
+        }
+
+
         public void Build(ABBuildContext context, BundleNodeMap bundleMap)
         {
-            UnityEngine.Debug.Log("Fake Build");
+            UnityEngine.Debug.Log($"{_pipeline} Build");
         }
     }
 

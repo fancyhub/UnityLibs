@@ -16,8 +16,20 @@ namespace FH.AssetBundleBuilder.Ed
     {
         public override void OnPostBuild(ABBuildContext context)
         {
-            string name = context.Fake ? "graph_fake.json" : AssetGraph.CDefaultName;
-            context.AssetGraph.SaveToDir(context.OutputDir, name);
+            switch(context.Pipeline)
+            {
+                case EBuildPipeline.Normal:
+                    context.AssetGraph.SaveToDir(context.OutputDir, AssetGraph.CDefaultName);
+                    break;
+
+                case EBuildPipeline.Fake:
+                    context.AssetGraph.SaveToDir(context.OutputDir, "graph_fake.json");
+                    break;
+
+                case EBuildPipeline.Simulate:
+                    context.AssetGraph.SaveToDir(context.OutputDir, "graph_simulate.json");
+                    break;
+            }
         }
     }
 }

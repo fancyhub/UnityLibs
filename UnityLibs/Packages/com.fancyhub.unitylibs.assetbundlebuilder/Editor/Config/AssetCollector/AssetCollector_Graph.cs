@@ -14,19 +14,23 @@ namespace FH.AssetBundleBuilder.Ed
     /// <summary>
     /// fake
     /// </summary>
-    public class AssetCollector_Fake : BuilderAssetCollector
+    public class AssetCollector_Graph : BuilderAssetCollector, IAssetCollector
     {
+        public EBuildPipelineMask BuildPipeline = EBuildPipelineMask.Fake;
+
         public string GraphPath = "";
         private List<(string path, string address)> _asset_list;
-
-        public override bool IsFake() { return true; }
-        public override List<(string path, string address)> GetAllAssets(ABBuildContext context)
+        
+        public List<(string path, string address)> GetAllAssets(ABBuildContext context)
         {
             return _asset_list;
         }
 
         public override IAssetCollector GetAssetCollector(ABBuildContext context)
         {
+            if (!context.IsSuit(BuildPipeline))
+                return null;
+
             var file_path = GraphPath.Replace("{Target}", context.Target.Ext2DirName());
 
             var graph = AssetGraph.LoadFromFile(file_path);

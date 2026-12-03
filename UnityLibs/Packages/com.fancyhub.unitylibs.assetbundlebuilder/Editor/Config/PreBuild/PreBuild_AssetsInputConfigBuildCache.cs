@@ -15,11 +15,14 @@ namespace FH.AssetBundleBuilder.Ed
     /// </summary>
     public class PreBuild_AssetsInputConfigBuildCache : BuilderPreBuild
     {
+        public EBuildPipelineMask BuildPipeline = EBuildPipelineMask.Normal;
         public AssetsInputConfig Config;
         public override void OnPreBuild(ABBuildContext context)
         {
-            if (!context.Fake)
-                Config?.BuildCache();
+            if (!context.IsSuit(BuildPipeline))
+                return;
+
+            Config?.BuildCache(context.StartTime);
         }
     }
 }

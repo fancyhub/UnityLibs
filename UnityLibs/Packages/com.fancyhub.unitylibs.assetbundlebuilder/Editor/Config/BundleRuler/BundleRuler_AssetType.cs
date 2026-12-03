@@ -13,7 +13,7 @@ namespace FH.AssetBundleBuilder.Ed
     /// <summary>
     /// 
     /// </summary>
-    public class BundleRuler_AssetType: BuilderBundleRuler
+    public class BundleRuler_AssetType : BuilderBundleRuler, IBundleRuler
     {
         public string BundleName;
 
@@ -21,7 +21,7 @@ namespace FH.AssetBundleBuilder.Ed
 
         private HashSet<EAssetObjType> _HashAssetTypes;
 
-        public override string GetBundleName(ABBuildContext context, string asset_path, EAssetObjType asset_type, bool need_export)
+        public string GetBundleName(ABBuildContext context, string asset_path, EAssetObjType asset_type, bool need_export)
         {
             if (_HashAssetTypes.Contains(asset_type))
                 return BundleName;
@@ -30,9 +30,9 @@ namespace FH.AssetBundleBuilder.Ed
         }
 
         public override IBundleRuler GetBundleRuler(ABBuildContext context)
-        {            
-            if(_HashAssetTypes==null)
-                _HashAssetTypes= new HashSet<EAssetObjType>();
+        {
+            if (_HashAssetTypes == null)
+                _HashAssetTypes = new HashSet<EAssetObjType>();
             _HashAssetTypes.Clear();
             foreach (var p in AssetTypes)
                 _HashAssetTypes.Add(p);

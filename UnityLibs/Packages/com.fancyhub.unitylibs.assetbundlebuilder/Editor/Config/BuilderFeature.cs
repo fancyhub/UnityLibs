@@ -13,15 +13,41 @@ using UnityEngine;
 
 namespace FH.AssetBundleBuilder.Ed
 {
+    public enum EBuildPipeline
+    {
+        Normal,
+        Fake,
+        Simulate,
+    }
+
+    [Flags]
+    public enum EBuildPipelineMask
+    {
+        Normal = 1 << EBuildPipeline.Normal,
+        Fake = 1 << EBuildPipeline.Fake,
+        Simulate = 1 << EBuildPipeline.Simulate,
+    }
+
+
     public class ABBuildContext
     {
         public BuildTarget Target;
-        public bool Fake;
+        public EBuildPipeline Pipeline;
         public string OutputDir;
+
+        public DateTime StartTime;
 
 
         // 中途的输出
         public AssetGraph AssetGraph;
+
+
+        public bool IsSuit(EBuildPipelineMask mask)
+        {
+            uint m = 1u << (int)Pipeline;
+
+            return (((uint)mask) & m)!=0;
+        }
     }
 
     /// <summary>
@@ -31,6 +57,7 @@ namespace FH.AssetBundleBuilder.Ed
     {
         void OnPreBuild(ABBuildContext context);
     }
+
     /// <summary>
     /// 1/6 ab打包前,预处理
     /// </summary>
@@ -47,17 +74,15 @@ namespace FH.AssetBundleBuilder.Ed
     public interface IAssetCollector
     {
         public List<(string path, string address)> GetAllAssets(ABBuildContext context);
-
     }
+
     /// <summary>
     /// 2/6 ab打包前, asset 收集
     /// </summary>
-    public abstract class BuilderAssetCollector : ScriptableObject, IAssetCollector
+    public abstract class BuilderAssetCollector : ScriptableObject
     {
         public bool Enable;
-        public virtual IAssetCollector GetAssetCollector(ABBuildContext context) { return this; }
-        public abstract List<(string path, string address)> GetAllAssets(ABBuildContext context);
-        public abstract bool IsFake();
+        public abstract IAssetCollector GetAssetCollector(ABBuildContext context);
     }
 
     /// <summary>
@@ -72,13 +97,9 @@ namespace FH.AssetBundleBuilder.Ed
     /// <summary>
     /// 3/6 ab打包前, 资源依赖的收集
     /// </summary>
-    public abstract class BuilderAssetDependency : ScriptableObject, IAssetDependency
+    public abstract class BuilderAssetDependency : ScriptableObject
     {
-        public abstract bool IsFake();
-        public virtual IAssetDependency GetAssetDependency(ABBuildContext context) { return this; }
-        public abstract string FileGuid(string path);
-        public abstract List<string> CollectDirectDeps(string asset_path, EAssetObjType asset_type);
-        public virtual void OnFinishCollect() { }
+        public abstract IAssetDependency GetAssetDependency(ABBuildContext context);
     }
 
     /// <summary>
@@ -96,17 +117,11 @@ namespace FH.AssetBundleBuilder.Ed
     /// <summary>
     /// 4/6 ab打包前, 确定每个asset对应的ab名字
     /// </summary>
-    public abstract class BuilderBundleRuler : ScriptableObject, IBundleRuler
+    public abstract class BuilderBundleRuler : ScriptableObject
     {
         public bool Enable = true;
         public string RulerName;
-
-        public abstract string GetBundleName(ABBuildContext context, string asset_path, EAssetObjType asset_type, bool need_export);
-
-        public virtual IBundleRuler GetBundleRuler(ABBuildContext context)
-        {
-            return this;
-        }
+        public abstract IBundleRuler GetBundleRuler(ABBuildContext context);
     }
 
 
@@ -121,17 +136,12 @@ namespace FH.AssetBundleBuilder.Ed
     /// <summary>
     /// 5/6 ab打包后, 给每个ab包增加tags
     /// </summary>
-    public abstract class BuilderTagRuler : ScriptableObject, ITagRuler
+    public abstract class BuilderTagRuler : ScriptableObject
     {
         public string Name;
         public bool Enable = true;
 
-        public virtual ITagRuler GetTagRuler(ABBuildContext context)
-        {
-            return this;
-        }
-
-        public abstract void GenTags(ABBuildContext context, string bundle_name, List<string> assets_list, HashSet<string> out_tags);
+        public abstract ITagRuler GetTagRuler(ABBuildContext context);
     }
 
     public interface IBundleBuilder

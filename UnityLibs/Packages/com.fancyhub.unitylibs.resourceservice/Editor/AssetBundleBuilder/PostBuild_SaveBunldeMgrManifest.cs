@@ -17,9 +17,11 @@ namespace FH.Ed.AssetBundleBuilder
     /// </summary>
     public class PostBuild_SaveBunldeManifest : BuilderPostBuild
     {
+        public EBuildPipelineMask Pipeline = EBuildPipelineMask.Normal;
+
         public override void OnPostBuild(ABBuildContext context)
         {
-            if (context.Fake)
+            if (!context.IsSuit(Pipeline))
                 return;
 
             //BundleMgrManifest manifest = BundleMgrManifest.EdCreateFromManifest(context.Manifest, context.BundleBuildArray);

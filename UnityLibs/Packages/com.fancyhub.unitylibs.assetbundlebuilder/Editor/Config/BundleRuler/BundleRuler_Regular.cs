@@ -15,7 +15,7 @@ namespace FH.AssetBundleBuilder.Ed
     /// <summary>
     /// 通过正则表达式来匹配asset_path , 确定包名
     /// </summary>
-    public class BundleRuler_Regular : BuilderBundleRuler, ISerializationCallbackReceiver
+    public class BundleRuler_Regular : BuilderBundleRuler, IBundleRuler, ISerializationCallbackReceiver
     {
         public bool OnlyExportFile = true;
         public string RegularString;
@@ -26,7 +26,12 @@ namespace FH.AssetBundleBuilder.Ed
         private Regex _Reg;
         public List<PatternSearch> PatternList = new List<PatternSearch>();
 
-        public override string GetBundleName(ABBuildContext context,string asset_path, EAssetObjType asset_type, bool need_export)
+        public override IBundleRuler GetBundleRuler(ABBuildContext context)
+        {
+            return this;
+        }
+
+        public string GetBundleName(ABBuildContext context,string asset_path, EAssetObjType asset_type, bool need_export)
         {
             if (!need_export && OnlyExportFile)
                 return null;

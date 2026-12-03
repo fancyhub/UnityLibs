@@ -17,9 +17,11 @@ namespace FH.UI
     /// </summary>
     public class PreBuild_UIResMap : BuilderPreBuild
     {
+        public EBuildPipelineMask BuildPipeline = EBuildPipelineMask.Normal;
+
         public override void OnPreBuild(ABBuildContext context)
         {
-            if (context.Fake)
+            if (!context.IsSuit(BuildPipeline))
                 return;
             UnityEditor.AssetDatabase.MakeEditable(UIResMapConfig.CEditorPATH);
             Debug.Log("UIResMap 生成开始===========================");

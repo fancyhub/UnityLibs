@@ -14,7 +14,7 @@ namespace FH.AssetBundleBuilder.Ed
     /// <summary>
     /// 根据ab名, 来添加该ab包对应的tags
     /// </summary>
-    public class TagRuler_Bundle : BuilderTagRuler
+    public class TagRuler_Bundle : BuilderTagRuler, ITagRuler
     {
         [Header("eg: base;tag_a;tag_b")]
         public string Tags = string.Empty;
@@ -38,10 +38,10 @@ namespace FH.AssetBundleBuilder.Ed
             if (_Tags.Count == 0)
                 return null;
 
-            return base.GetTagRuler(context);
+            return this;
         }
 
-        public override void GenTags(ABBuildContext context,string bundle_name, List<string> assets_list, HashSet<string> out_tags)
+        public void GenTags(ABBuildContext context,string bundle_name, List<string> assets_list, HashSet<string> out_tags)
         {
             if (!_IsMatch(bundle_name))
                 return;

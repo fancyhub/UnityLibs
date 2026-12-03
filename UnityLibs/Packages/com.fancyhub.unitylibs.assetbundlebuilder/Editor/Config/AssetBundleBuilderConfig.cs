@@ -12,7 +12,7 @@ using UnityEngine;
 using FH.Ed;
 
 namespace FH.AssetBundleBuilder.Ed
-{    
+{
 
     [CreateAssetMenu(fileName = "AssetBundleBuilderConfig", menuName = "fancyhub/AssetBundleBuilderConfig")]
     public class AssetBundleBuilderConfig : ScriptableObject
@@ -28,6 +28,13 @@ namespace FH.AssetBundleBuilder.Ed
         {
             return _OutputDir.Replace("{Target}", target.Ext2DirName());
         }
+
+        public string GetOutputDir()
+        {
+            return GetOutputDir(EditorUserBuildSettings.activeBuildTarget);
+        }
+
+
 
         [HideInInspector] public List<BuilderAssetCollector> AssetCollector = new List<BuilderAssetCollector>();
         [HideInInspector] public List<BuilderAssetDependency> AssetDependency = new List<BuilderAssetDependency>();
@@ -50,8 +57,9 @@ namespace FH.AssetBundleBuilder.Ed
         {
             foreach (var p in AssetDependency)
             {
-                if (p.IsFake() == context.Fake)
-                    return p.GetAssetDependency(context);
+                var ret = p.GetAssetDependency(context);
+                if (ret != null)
+                    return ret;
             }
             Debug.LogError("AssetDependency 是空的", this);
             throw new Exception($"AssetDependency 是空的 {AssetDatabase.GetAssetPath(this)} ");
@@ -153,7 +161,7 @@ namespace FH.AssetBundleBuilder.Ed
                 {
                     foreach (var p in collectors)
                     {
-                        if (p == null || !p.Enable || p.IsFake() != context.Fake)
+                        if (p == null || !p.Enable)
                             continue;
                         var r = p.GetAssetCollector(context);
                         if (r != null)
@@ -199,19 +207,19 @@ namespace FH.AssetBundleBuilder.Ed
             }
         }
     }
-        
+
 
     [Serializable]
     public class BundleBuilder
     {
-        public enum EBuildPipeline
+        public enum EBuildType
         {
             Legacy,
             SBP_Simple,
             SBP_Custom,
         }
 
-        public EBuildPipeline PipelineType = EBuildPipeline.Legacy;
+        public EBuildType BuildType = EBuildType.Legacy;
         public BuilderParam Android;
         public BuilderParam IOS;
         public BuilderParam Windows;
@@ -237,20 +245,20 @@ namespace FH.AssetBundleBuilder.Ed
 
         public IBundleBuilder CreateBuilder(ABBuildContext context)
         {
-            if (context.Fake)
-                return new BundleBuilderFake();
+            if (context.Pipeline != Ed.EBuildPipeline.Normal)
+                return new BundleBuilderFake(context.Pipeline);
 
             BuilderParam p = GetBuilderParam(context.Target);
 
-            switch (PipelineType)
+            switch (BuildType)
             {
-                case EBuildPipeline.Legacy:
+                case EBuildType.Legacy:
                     return new BundleBuilderLegacy(p);
 
-                case EBuildPipeline.SBP_Simple:
+                case EBuildType.SBP_Simple:
                     return new BundleBuilderSbpSimple(p);
 
-                case EBuildPipeline.SBP_Custom:
+                case EBuildType.SBP_Custom:
                     return new BundleBuilderSbpCustom(p);
 
                 default:

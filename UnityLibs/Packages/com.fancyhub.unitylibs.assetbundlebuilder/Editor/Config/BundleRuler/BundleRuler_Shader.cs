@@ -13,13 +13,18 @@ namespace FH.AssetBundleBuilder.Ed
     /// <summary>
     /// 
     /// </summary>
-    public class BundleRuler_Shader : BuilderBundleRuler
+    public class BundleRuler_Shader : BuilderBundleRuler, IBundleRuler
     {
         public string BundleName;
 
         public bool IncludeShaderVariantCollection;
 
-        public override string GetBundleName(ABBuildContext context, string asset_path, EAssetObjType asset_type, bool need_export)
+        public override IBundleRuler GetBundleRuler(ABBuildContext context)
+        {
+            return this;
+        }
+
+        public string GetBundleName(ABBuildContext context, string asset_path, EAssetObjType asset_type, bool need_export)
         {
             if (asset_type == EAssetObjType.shader)
                 return BundleName;

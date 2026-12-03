@@ -13,7 +13,7 @@ namespace FH.AssetBundleBuilder.Ed
     /// <summary>
     /// 根据ab里面含有的assets的路径, 来添加该ab包对应的tags
     /// </summary>
-    public class TagRuler_AssetPattern : BuilderTagRuler
+    public class TagRuler_AssetPattern : BuilderTagRuler, ITagRuler
     {
         [Header("eg: base;tag_a;tag_b")]
         public string Tags = string.Empty;
@@ -33,11 +33,10 @@ namespace FH.AssetBundleBuilder.Ed
             }
             if (_Tags.Count == 0)
                 return null;
-
-            return base.GetTagRuler(context);
+            return this;
         }
 
-        public override void GenTags(ABBuildContext context, string bundle_name, List<string> assets_list, HashSet<string> out_tags)
+        public void GenTags(ABBuildContext context, string bundle_name, List<string> assets_list, HashSet<string> out_tags)
         {
             if (!_IsMatch(assets_list))
                 return;
@@ -48,7 +47,7 @@ namespace FH.AssetBundleBuilder.Ed
 
         private bool _IsMatch(List<string> assets_list)
         {
-            foreach(string asset_path in assets_list)
+            foreach (string asset_path in assets_list)
             {
                 foreach (PatternSearch pattern in PatternList)
                 {
@@ -57,7 +56,7 @@ namespace FH.AssetBundleBuilder.Ed
                         return true;
                     }
                 }
-            }            
+            }
             return false;
         }
     }

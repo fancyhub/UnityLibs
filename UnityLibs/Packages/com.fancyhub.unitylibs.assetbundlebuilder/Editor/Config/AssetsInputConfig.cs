@@ -15,7 +15,7 @@ namespace FH.AssetBundleBuilder.Ed
 {
     [CreateAssetMenu(fileName = "AssetsInputConfig", menuName = "fancyhub/AssetsInputConfig")]
     [Serializable]
-    public sealed class AssetsInputConfig : ScriptableObject, ISerializationCallbackReceiver
+    public sealed class AssetsInputConfig : ScriptableObject
     {
         public enum EAddressMode
         {
@@ -58,6 +58,7 @@ namespace FH.AssetBundleBuilder.Ed
         }
 
         private Dictionary<string, InnerItem> _Dict = new Dictionary<string, InnerItem>();
+        private DateTime _CacheTime;
 
 
         public List<(string path, string address)> GetResCollection()
@@ -90,11 +91,13 @@ namespace FH.AssetBundleBuilder.Ed
 
                 tags.Add(p);
             }
-
         }
 
-        public void BuildCache()
+        public void BuildCache(DateTime time)
         {
+            if (_CacheTime == time)
+                return;
+
             _Dict.Clear();
 
             foreach (var p in Items)
@@ -134,6 +137,8 @@ namespace FH.AssetBundleBuilder.Ed
                 else
                     continue;
             }
+
+            _CacheTime = time;
         }
 
 
@@ -151,14 +156,6 @@ namespace FH.AssetBundleBuilder.Ed
                     return null;
             }
         }
-
-        void ISerializationCallbackReceiver.OnBeforeSerialize()
-        {
-        }
-
-        void ISerializationCallbackReceiver.OnAfterDeserialize()
-        {
-            BuildCache();
-        }
+                
     }
 }
