@@ -21,14 +21,14 @@ namespace FH.AssetBundleBuilder.Ed
             _param = par;
         }
 
-        public void Build(ABBuildContext context, BundleNodeMap bundleMap)
-        {            
-            var buildInfoList = bundleMap.GenAssetBundleBuildList_Legacy();
+        public void Build(ABBuildContext context)
+        {
+            var buildInfoList = context.AssetGraph.GenAssetBundleBuildList_Legacy();
             var unityManifest = UnityEditor.BuildPipeline.BuildAssetBundles(context.OutputDir, buildInfoList, _param.BuildOptions, context.Target);
 
-            foreach (var p in bundleMap.GetAllNodes())
+            foreach (var p in context.AssetGraph.Bundles)
             {
-                p.FileHash = unityManifest.GetAssetBundleHash(p.GetNodeName()).ToString();
+                p.FileHash = unityManifest.GetAssetBundleHash(p.Name).ToString();
             }
         }
     }
@@ -42,69 +42,77 @@ namespace FH.AssetBundleBuilder.Ed
         }
 
 
-        public void Build(ABBuildContext context, BundleNodeMap bundleMap)
+        public void Build(ABBuildContext context)
         {
             UnityEngine.Debug.Log($"{_pipeline} Build");
         }
     }
 
 
-    public partial class BundleNodeMap
+    public partial class AssetGraph
     {
-        public UnityEditor.AssetBundleBuild[] GenAssetBundleBuildList_Legacy()
+        public const string CIgnoreAddressName = " ";
+        internal UnityEditor.AssetBundleBuild[] GenAssetBundleBuildList_Legacy()
         {
-            HashSet<BundleNode> node_list = _nodes_map;
-            if (node_list.Count == 0)
+            if (Bundles.Count == 0)
             {
                 throw new System.Exception("没有任何资源被打包");
             }
 
-            List<UnityEditor.AssetBundleBuild> builder_list = new List<UnityEditor.AssetBundleBuild>(node_list.Count);
-            foreach (BundleNode node in node_list)
+            List<UnityEditor.AssetBundleBuild> builder_list = new List<UnityEditor.AssetBundleBuild>(Bundles.Count);
+            foreach (var bundle in Bundles)
             {
-                UnityEditor.AssetBundleBuild builder = node.GenAssetBundleBuild_Legacy();
+
+                UnityEditor.AssetBundleBuild builder = GenAssetBundleBuild_Legacy(bundle);
 
                 if (builder.assetBundleName == null || builder.assetNames.Length == 0)
                 {
-                    throw new Exception("有node 为空 " + node.GetNodeName());
+                    throw new Exception("有node 为空 " + bundle.Name);
                 }
                 builder_list.Add(builder);
             }
             return builder_list.ToArray();
         }
-    }
 
-    public partial class BundleNode
-    {
-        public UnityEditor.AssetBundleBuild GenAssetBundleBuild_Legacy()
+
+        private UnityEditor.AssetBundleBuild GenAssetBundleBuild_Legacy(Bundle bundle)
         {
+            List<Asset> asset_list = new List<Asset>();
+            GetAssetList(bundle.Assets, asset_list);
+
             UnityEditor.AssetBundleBuild ret = new UnityEditor.AssetBundleBuild();
-            ret.assetBundleName = GetNodeName();
-            ret.assetNames = _GetAllFiles().ToArray();
-            ret.addressableNames = _GetAllAddressNames_Legacy().ToArray();
+            ret.assetBundleName = bundle.Name;
+            ret.assetNames = _GetAssetPathList(asset_list);
+            ret.addressableNames = _GetAllAddressNames_Legacy(asset_list);
             return ret;
         }
 
-        private List<string> _GetAllAddressNames_Legacy()
+        private static string[] _GetAssetPathList(List<Asset> asset_list)
         {
-            _SortAssets();
-            List<string> file_list = new List<string>(_main_objs.Count + _dep_objs.Count);
-            foreach (AssetObj a in _main_objs)
+            string[] ret = new string[asset_list.Count];
+            for (int i = 0; i < asset_list.Count; i++)
             {
-                if (!a.NeedExport)
-                    file_list.Add(CIgnoreAddressName);
-                else
-                    file_list.Add(a.AddressName);
+                ret[i] = asset_list[i].Path;
             }
+            return ret;
+        }
 
-            foreach (AssetObj a in _dep_objs)
+        private static string[] _GetAllAddressNames_Legacy(List<Asset> asset_list)
+        {
+            string[] ret = new string[asset_list.Count];
+            for (int i = 0; i < asset_list.Count; i++)
             {
-                if (!a.NeedExport)
-                    file_list.Add(CIgnoreAddressName);
+                var asset = asset_list[i];
+                if (asset.Export)
+                    ret[i] = asset.Address;
                 else
-                    file_list.Add(a.AddressName);
+                {
+                    ret[i] = asset.GUID;
+                    ret[i] = CIgnoreAddressName;
+                }
             }
-            return file_list;
+            return ret;
         }
     }
+
 }

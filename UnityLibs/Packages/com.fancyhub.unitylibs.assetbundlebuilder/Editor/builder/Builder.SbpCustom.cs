@@ -29,7 +29,7 @@ namespace FH.AssetBundleBuilder.Ed
 #if !ENABLE_SBP
     public class partial BundleBuilderSbpCustom : IBundleBuilder
     {
-        public void Build(ABBuildContext context, BundleNodeMap bundleMap)
+        public void Build(ABBuildContext context)
         {
             throw new NotImplementedException();
         }
@@ -37,31 +37,31 @@ namespace FH.AssetBundleBuilder.Ed
 #else
 
     public partial class BundleBuilderSbpCustom : IBundleBuilder
-    {   
-        public void  Build(ABBuildContext context, BundleNodeMap bundleMap)
+    {
+        public void Build(ABBuildContext context)
         {
             var sbp_tasks = UnityEditor.Build.Pipeline.DefaultBuildTasks.Create(UnityEditor.Build.Pipeline.DefaultBuildTasks.Preset.AssetBundleCompatible);
 
             sbp_tasks.Insert(
                 FindAssetDependencyTaskIndex(sbp_tasks) + 1,
-                new FilterAnonymousAssetObjectsSbpCustom(bundleMap.GetAnonymousAssetGuids()));
+                new FilterAnonymousAssetObjectsSbpCustom(context.AssetGraph.GetAnonymousAssetGuids()));
 
 
-            var sbp_content = bundleMap.GenBundleBuildContent_SbpSimple();
+            var sbp_content = context.AssetGraph.GenBundleBuildContent_SbpSimple();
 
             var sbp_param = _param.SBPParam.ToSbpParam(context.Target, context.OutputDir);
             var exitCode = UnityEditor.Build.Pipeline.ContentPipeline.BuildAssetBundles(
-                sbp_param, 
-                sbp_content, 
+                sbp_param,
+                sbp_content,
                 out var buildResults,
                 sbp_tasks);
 
             if (exitCode != UnityEditor.Build.Pipeline.ReturnCode.Success)
                 throw new UnityEditor.Build.BuildFailedException("SBP Build Error: " + exitCode);
 
-            foreach (var p in bundleMap.GetAllNodes())
+            foreach (var p in context.AssetGraph.Bundles)
             {
-                string path = System.IO.Path.Combine(context.OutputDir, p.GetNodeName());
+                string path = System.IO.Path.Combine(context.OutputDir, p.Name);
                 if (System.IO.File.Exists(path))
                     p.FileHash = FileUtil.CalcFileHash(path);
             }
@@ -287,18 +287,16 @@ namespace FH.AssetBundleBuilder.Ed
         }
     }
 
-    public partial class BundleNodeMap
+    public partial class AssetGraph
     {
-        public HashSet<UnityEditor.GUID> GetAnonymousAssetGuids()
+        internal HashSet<UnityEditor.GUID> GetAnonymousAssetGuids()
         {
             HashSet<UnityEditor.GUID> ret = new HashSet<UnityEditor.GUID>();
-            foreach (BundleNode node in _nodes_map)
+
+            foreach (Asset obj in Assets)
             {
-                foreach (AssetObj obj in node)
-                {
-                    if (!obj.NeedExport)
-                        ret.Add(new UnityEditor.GUID(obj.GUID));
-                }
+                if (!obj.Export)
+                    ret.Add(new UnityEditor.GUID(obj.GUID));
             }
             return ret;
         }

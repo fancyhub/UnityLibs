@@ -12,8 +12,7 @@ namespace FH.AssetBundleBuilder.Ed
 {
     //最终要给mapnode 对应一个asset_bundle
     public partial class BundleNode : IEnumerable<AssetObj>
-    {
-        public const string CIgnoreAddressName = " ";
+    {        
         private static int S_NODE_ID_GEN = 0;
 
         public readonly int Id;
@@ -31,7 +30,6 @@ namespace FH.AssetBundleBuilder.Ed
         //运行时候需要处理的
         private bool _SortDirty = true;
 
-        public string FileHash { get; set; }
 
         public bool FlagNeedProcess { get; set; } = true;
 

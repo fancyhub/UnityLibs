@@ -122,19 +122,20 @@ namespace FH.AssetBundleBuilder.Ed
                 bundleMap.BuildTags();
             }
 
-            //7. 生成
-            FileUtil.CreateDir(context.OutputDir);
-            using (new BuilderTimer($"{cur_step++}/{total_steps}. Build Bundles"))
-            {
-                IBundleBuilder bundleBuilder = config.BundleBuilder.CreateBuilder(context);
-                bundleBuilder.Build(context, bundleMap);
-            }
-
-            //8. 生成 Graph
+            //7. 生成 Graph
             using (new BuilderTimer($"{cur_step++}/{total_steps}. Gen Graph"))
             {
                 context.AssetGraph = AssetGraph.CreateFromBundleNodeMap(bundleMap);
             }
+
+            //8. 生成
+            FileUtil.CreateDir(context.OutputDir);
+            using (new BuilderTimer($"{cur_step++}/{total_steps}. Build Bundles"))
+            {
+                IBundleBuilder bundleBuilder = config.BundleBuilder.CreateBuilder(context);
+                bundleBuilder.Build(context);
+            }
+            
 
             //9. 后处理
             using (new BuilderTimer($"{cur_step++}/{total_steps}. Post Build"))

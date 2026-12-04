@@ -146,7 +146,7 @@ namespace FH.AssetBundleBuilder.Ed
 
     public interface IBundleBuilder
     {
-        public void Build(ABBuildContext context, BundleNodeMap bundleMap);
+        public void Build(ABBuildContext context);
     }
 
 

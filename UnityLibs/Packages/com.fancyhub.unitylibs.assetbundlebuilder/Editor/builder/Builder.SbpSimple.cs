@@ -13,7 +13,7 @@ using UnityEditor;
 
 namespace FH.AssetBundleBuilder.Ed
 {
-    public partial class BundleBuilderSbpSimple: IBundleBuilder
+    public partial class BundleBuilderSbpSimple : IBundleBuilder
     {
         private BuilderParam _param;
         public BundleBuilderSbpSimple(BuilderParam par)
@@ -25,7 +25,7 @@ namespace FH.AssetBundleBuilder.Ed
 #if !ENABLE_SBP
     public class partial BundleBuilderSbpSimple : IBundleBuilder
     {
-        public void Build(ABBuildContext context, BundleNodeMap bundleMap)
+        public void Build(ABBuildContext context)
         {
             throw new NotImplementedException();
         }
@@ -34,14 +34,14 @@ namespace FH.AssetBundleBuilder.Ed
 
     public partial class BundleBuilderSbpSimple : IBundleBuilder
     {
-        public void Build(ABBuildContext context, BundleNodeMap bundleMap)
+        public void Build(ABBuildContext context)
         {
             var sbp_tasks = UnityEditor.Build.Pipeline.DefaultBuildTasks.Create(UnityEditor.Build.Pipeline.DefaultBuildTasks.Preset.AssetBundleCompatible);
 
 
-            var sbp_content = bundleMap.GenBundleBuildContent_SbpSimple();
+            var sbp_content = context.AssetGraph.GenBundleBuildContent_SbpSimple();
 
-            var sbp_param = _param.SBPParam.ToSbpParam(context.Target,context.OutputDir);
+            var sbp_param = _param.SBPParam.ToSbpParam(context.Target, context.OutputDir);
             var exitCode = UnityEditor.Build.Pipeline.ContentPipeline.BuildAssetBundles(
                 sbp_param,
                 sbp_content,
@@ -51,89 +51,70 @@ namespace FH.AssetBundleBuilder.Ed
             if (exitCode != UnityEditor.Build.Pipeline.ReturnCode.Success)
                 throw new UnityEditor.Build.BuildFailedException("SBP Build Error: " + exitCode);
 
-            foreach (var p in bundleMap.GetAllNodes())
+            foreach (var p in context.AssetGraph.Bundles)
             {
-                string path = System.IO.Path.Combine(context.OutputDir, p.GetNodeName());
+                string path = System.IO.Path.Combine(context.OutputDir, p.Name);
                 if (System.IO.File.Exists(path))
+                {
                     p.FileHash = FileUtil.CalcFileHash(path);
+                }
             }
 
         }
     }
 
 
-
-    public partial class BundleNodeMap
+    public partial class AssetGraph
     {
-        public UnityEditor.Build.Pipeline.Interfaces.IBundleBuildContent GenBundleBuildContent_SbpSimple()
+        internal UnityEditor.Build.Pipeline.Interfaces.IBundleBuildContent GenBundleBuildContent_SbpSimple()
         {
-            HashSet<BundleNode> node_list = _nodes_map;
-            if (node_list.Count == 0)
+            if (Bundles.Count == 0)
             {
                 throw new System.Exception("没有任何资源被打包");
             }
 
-            List<UnityEditor.AssetBundleBuild> builder_list = new List<UnityEditor.AssetBundleBuild>(node_list.Count);
-            foreach (BundleNode node in node_list)
+            List<UnityEditor.AssetBundleBuild> builder_list = new List<UnityEditor.AssetBundleBuild>(Bundles.Count);
+            foreach (Bundle node in Bundles)
             {
-                UnityEditor.AssetBundleBuild builder = node.GenAssetBundleBuild_SbpSimple();
+                UnityEditor.AssetBundleBuild builder = GenAssetBundleBuild_SbpSimple(node);
 
                 if (builder.assetBundleName == null || builder.assetNames.Length == 0)
                 {
-                    throw new Exception("有node 为空 " + node.GetNodeName());
+                    throw new Exception("有node 为空 " + node.Name);
                     //continue;
                 }
                 builder_list.Add(builder);
             }
             return new UnityEditor.Build.Pipeline.BundleBuildContent(builder_list.ToArray());
         }
-    }
 
-    public partial class BundleNode
-    {
-        public UnityEditor.AssetBundleBuild GenAssetBundleBuild_SbpSimple()
+        internal UnityEditor.AssetBundleBuild GenAssetBundleBuild_SbpSimple(Bundle bundle)
         {
+            List<Asset> asset_list = new List<Asset>();
+            GetAssetList(bundle.Assets, asset_list);
+
             UnityEditor.AssetBundleBuild ret = new UnityEditor.AssetBundleBuild();
-            ret.assetBundleName = GetNodeName();
-            ret.assetNames = _GetAllFiles_SbpSimple().ToArray();
-            ret.addressableNames = _GetAllAddressNames_SbpSimple().ToArray();
+            ret.assetBundleName = bundle.Name;
+            ret.assetNames = _GetAssetPathList(asset_list);
+            ret.addressableNames = _GetAllAddressNames_SbpSimple(asset_list);
             return ret;
         }
 
-        private List<string> _GetAllFiles_SbpSimple()
+        private static string[] _GetAllAddressNames_SbpSimple(List<Asset> asset_list)
         {
-            _SortAssets();
-            List<string> file_list = new List<string>(_main_objs.Count + _dep_objs.Count);
-            foreach (AssetObj a in _main_objs)
+            string[] ret = new string[asset_list.Count];
+            for (int i = 0; i < asset_list.Count; i++)
             {
-                //if (a.NeedExport)
-                    file_list.Add(a.FilePath);
+                var asset = asset_list[i];
+                if (asset.Export)
+                    ret[i] = asset.Address;
+                else
+                {
+                    ret[i] = asset.GUID;
+                    //ret[i] = CIgnoreAddressName;
+                }
             }
-
-            foreach (AssetObj a in _dep_objs)
-            {
-                //if (a.NeedExport)
-                    file_list.Add(a.FilePath);
-            }
-            return file_list;
-        }
-
-        private List<string> _GetAllAddressNames_SbpSimple()
-        {
-            _SortAssets();
-            List<string> file_list = new List<string>(_main_objs.Count + _dep_objs.Count);
-            foreach (AssetObj a in _main_objs)
-            {
-                if (a.NeedExport) file_list.Add(a.AddressName);
-                else file_list.Add(a.GUID);
-            }
-
-            foreach (AssetObj a in _dep_objs)
-            {
-                if (a.NeedExport) file_list.Add(a.AddressName);
-                else file_list.Add(a.GUID);
-            }
-            return file_list;
+            return ret;
         }
     }
 

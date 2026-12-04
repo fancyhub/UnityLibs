@@ -23,8 +23,15 @@ namespace FH.AssetBundleBuilder.Ed
         private class InnerData
         {
             public Dictionary<string, string> Sprite2Atlas = new Dictionary<string, string>();
-            public HashSet<string> AllAtlas = new HashSet<string>();
+            public Dictionary<string, bool> AllAtlas = new(); //Key 是路径, value: 是是否为强图集
             public Dictionary<string, List<string>> Atlas2VariantAtlas = new Dictionary<string, List<string>>();
+
+            public void Clear()
+            {
+                Sprite2Atlas.Clear();
+                AllAtlas.Clear();
+                Atlas2VariantAtlas.Clear();
+            }
         }
 
         private InnerData _InnerData = new InnerData();
@@ -33,6 +40,7 @@ namespace FH.AssetBundleBuilder.Ed
 
         public void BuildCache(string[] atlasDirs)
         {
+            _InnerData.Clear();
             string[] all_atlas_guids = AssetDatabase.FindAssets("t:SpriteAtlas", atlasDirs);
             bool succ = true;
 
@@ -40,14 +48,14 @@ namespace FH.AssetBundleBuilder.Ed
             {
                 string atlas_path = AssetDatabase.GUIDToAssetPath(p);
                 SpriteAtlas atlas = AssetDatabase.LoadAssetAtPath<SpriteAtlas>(atlas_path);
-                _InnerData.AllAtlas.Add(atlas_path);
-                if (atlas.isVariant)
+                _InnerData.AllAtlas.Add(atlas_path, atlas.IsIncludeInBuild());
+                if (!atlas.isVariant)
                 {
-                    _Build_ProcessVariantAtlas(_InnerData, atlas, atlas_path);
+                    _Build_ProcessMainAtlas(ref succ, _InnerData, atlas, atlas_path);
                 }
                 else
                 {
-                    _Build_ProcessMainAtlas(ref succ, _InnerData, atlas, atlas_path);
+                    _Build_ProcessVariantAtlas(_InnerData, atlas, atlas_path);
                 }
             }
 
@@ -69,7 +77,7 @@ namespace FH.AssetBundleBuilder.Ed
         public string[] ProcessDependency(string asset_path, bool recursive, string[] dependend_asset_paths)
         {
             //如果 本身是atlas, 要断开atlas对sprite的依赖
-            if (_InnerData.AllAtlas.Contains(asset_path))
+            if (_InnerData.AllAtlas.ContainsKey(asset_path))
                 return Array.Empty<string>();
 
             _temp_set.Clear();
@@ -86,7 +94,7 @@ namespace FH.AssetBundleBuilder.Ed
                         {
                             _Process_GetSpriteDependency(_InnerData, dep_asset, _temp_set);
 
-                            if (_InnerData.AllAtlas.Contains(dep_asset))
+                            if (_InnerData.AllAtlas.ContainsKey(dep_asset))
                             {
                                 Debug.LogError($"{asset_path} 强依赖了 atlas {dep_asset}, 可能会有错误");
                             }
@@ -131,14 +139,20 @@ namespace FH.AssetBundleBuilder.Ed
 
         private static void _Process_GetSpriteDependency(InnerData inner_data, string sprite_path, HashSet<string> temp_out)
         {
+            //main_atlas ==null 说明是弱引用, 不要变成强依赖, 因为可能是通过别的方式来加载的
             if (!inner_data.Sprite2Atlas.TryGetValue(sprite_path, out var main_atlas))
                 return;
 
-            temp_out.Add(main_atlas);
+            if (inner_data.AllAtlas[main_atlas])
+                temp_out.Add(main_atlas);
+
             if (inner_data.Atlas2VariantAtlas.TryGetValue(main_atlas, out var variant_atlas) && variant_atlas != null)
             {
-                foreach (var p in variant_atlas)
-                    temp_out.Add(p);
+                foreach (var variant_atla in variant_atlas)
+                {
+                    if (inner_data.AllAtlas[variant_atla])
+                        temp_out.Add(variant_atla);
+                }
             }
         }
 

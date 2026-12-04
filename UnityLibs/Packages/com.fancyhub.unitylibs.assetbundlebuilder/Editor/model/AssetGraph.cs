@@ -11,12 +11,17 @@ using System.Collections.Generic;
 namespace FH.AssetBundleBuilder.Ed
 {
     [Serializable]
-    public sealed class AssetGraph
+    public sealed partial class AssetGraph
     {
         public const string CDefaultName = "graph.json";
 
         public List<Asset> Assets = new List<Asset>();
         public List<Bundle> Bundles = new List<Bundle>();
+
+        //Path2Asset
+        private Dictionary<string, Asset> _AssetDict = new Dictionary<string, Asset>();
+        //Name2Asset
+        private Dictionary<string, Bundle> _BundleDict = new Dictionary<string, Bundle>();
 
         [Serializable]
         public sealed class Asset
@@ -57,6 +62,15 @@ namespace FH.AssetBundleBuilder.Ed
             string content = UnityEngine.JsonUtility.ToJson(this, true);
             System.IO.File.WriteAllText(path, content);
         }
+
+        public Bundle FindBundle(string bundleName)
+        {
+            if (bundleName == null)
+                return null;
+
+            _BundleDict.TryGetValue(bundleName, out var bundle);
+            return bundle;
+        }         
 
         public void GetAssetPathListInBundle(int bundle_index, List<string> out_asset_path_list)
         {
@@ -153,7 +167,6 @@ namespace FH.AssetBundleBuilder.Ed
                 {
                     Bundle bundle = new Bundle()
                     {
-
                         Name = p.GetNodeName(),
                     };
 
@@ -171,7 +184,6 @@ namespace FH.AssetBundleBuilder.Ed
                         temp_assets.Add(asset.Index);
                     }
                     bundle.Assets = temp_assets.ToArray();
-                    bundle.FileHash = p.FileHash;
                     bundle.Tags = p.GenTagsArray();
                 }
 
@@ -211,14 +223,44 @@ namespace FH.AssetBundleBuilder.Ed
             {
                 Assets = assets_list,
                 Bundles = bundles_list,
+                _AssetDict = asset_dict,
+                _BundleDict = bundle_dict,
             };
         }
 
 
+        public void GetAssetList(int[] assetIndexList, List<Asset> outAssetList)
+        {
+            if (assetIndexList == null )
+                return;
+
+            foreach (var index in assetIndexList)
+            {
+                outAssetList.Add(Assets[index]);
+            }            
+        }
+
         public static AssetGraph LoadFromFile(string file_path)
         {
             string content = System.IO.File.ReadAllText(file_path);
-            return UnityEngine.JsonUtility.FromJson<AssetGraph>(content);
+            AssetGraph ret = UnityEngine.JsonUtility.FromJson<AssetGraph>(content);
+
+            if (ret == null)
+                return ret;
+
+            ret._AssetDict = new Dictionary<string, Asset>(ret.Assets.Count);
+            foreach (var p in ret.Assets)
+            {
+                ret._AssetDict[p.Path] = p;
+            }
+
+            ret._BundleDict = new Dictionary<string, Bundle>(ret.Bundles.Count);
+            foreach (var p in ret.Bundles)
+            {
+                ret._BundleDict[p.Name] = p;
+            }
+
+            return ret;
         }
     }
 }
