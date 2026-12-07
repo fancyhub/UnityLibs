@@ -44,7 +44,7 @@ namespace FH.AssetBundleBuilder.Ed
                 {
                     AssetBundleBuilderConfig configTarget = target as AssetBundleBuilderConfig;
                     Builder.Build(configTarget, EditorUserBuildSettings.activeBuildTarget, EBuildPipeline.Fake);
-                }                
+                }
             }
             UnityEngine.GUILayout.EndHorizontal();
 
@@ -52,7 +52,7 @@ namespace FH.AssetBundleBuilder.Ed
 
             //base.OnInspectorGUI();
 
-            
+
 
             _BuildDrawers();
 
@@ -60,10 +60,19 @@ namespace FH.AssetBundleBuilder.Ed
 
             GUIDrawerUtil.DrawAssetScriptField(target as AssetBundleBuilderConfig);
             EditorGUILayout.PropertyField(serializedObject.FindProperty("_OutputDir"), true);
-            if (UnityEngine.GUILayout.Button("OpenDir"))
+
+            UnityEngine.GUILayout.BeginHorizontal();
             {
-                EditorUtility.RevealInFinder(((AssetBundleBuilderConfig)target).GetOutputDir());
+                if (UnityEngine.GUILayout.Button("OpenDir"))
+                {
+                    EditorUtility.RevealInFinder(((AssetBundleBuilderConfig)target).GetOutputDir());
+                }
+                if (UnityEngine.GUILayout.Button("AssetGraphViewer"))
+                {
+                    AssetGraphViewWindow.Open();
+                }
             }
+            UnityEngine.GUILayout.EndHorizontal();
 
 
             EditorGUILayout.Space(10);
@@ -92,10 +101,10 @@ namespace FH.AssetBundleBuilder.Ed
             EditorGUILayout.TextField("[Builder]", EditorStyles.linkLabel);
             GUIDrawerUtil.DrawHorizontalGUILine();
             {
-                
+
                 var propBundleBuilder = serializedObject.FindProperty("BundleBuilder");
-                EditorGUILayout.PropertyField(propBundleBuilder, true);                
-                
+                EditorGUILayout.PropertyField(propBundleBuilder, true);
+
             }
 
             EditorGUILayout.Space(10);
@@ -152,5 +161,5 @@ namespace FH.AssetBundleBuilder.Ed
                 });
             }
         }
-    }     
+    }
 }

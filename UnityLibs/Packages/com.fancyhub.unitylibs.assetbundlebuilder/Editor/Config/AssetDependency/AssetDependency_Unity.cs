@@ -30,7 +30,6 @@ namespace FH.AssetBundleBuilder.Ed
 
 
 
-
         public override IAssetDependency GetAssetDependency(ABBuildContext context)
         {
             if (!context.IsSuit(BuildPipeline))

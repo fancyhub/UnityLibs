@@ -28,7 +28,11 @@ namespace FH.AssetBundleBuilder.Ed
             AssetGraphViewWindow.Open();
         }
 
-        public static ABBuildContext Build(AssetBundleBuilderConfig config, UnityEditor.BuildTarget target, EBuildPipeline pipeline = EBuildPipeline.Normal)
+        public static ABBuildContext Build(
+            AssetBundleBuilderConfig config,
+            UnityEditor.BuildTarget target,
+            EBuildPipeline pipeline = EBuildPipeline.Normal,
+            System.Object userData = null)
         {
             ABBuildContext context = new ABBuildContext()
             {
@@ -37,6 +41,8 @@ namespace FH.AssetBundleBuilder.Ed
                 OutputDir = config.GetOutputDir(target),
 
                 StartTime = DateTime.Now,
+
+                UserData = userData,
 
                 AssetGraph = null,
             };
@@ -135,7 +141,7 @@ namespace FH.AssetBundleBuilder.Ed
                 IBundleBuilder bundleBuilder = config.BundleBuilder.CreateBuilder(context);
                 bundleBuilder.Build(context);
             }
-            
+
 
             //9. 后处理
             using (new BuilderTimer($"{cur_step++}/{total_steps}. Post Build"))

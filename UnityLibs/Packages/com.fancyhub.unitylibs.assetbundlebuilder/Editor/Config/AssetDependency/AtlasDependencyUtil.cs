@@ -65,13 +65,43 @@ namespace FH.AssetBundleBuilder.Ed
             }
         }
 
+        /// <summary>        
+        /// public string[] GetDependenciesDirecty(string pathName)
+        /// {
+        ///     if(AtlasDependencyUtil.TryGetDependenciesDirect(pathName,out var ret)) return ret;
+        ///     return AssetDatabase.GetDependencies(pathName, false);
+        /// }
+        /// </summary>
+        public bool TryGetDependenciesDirect(string asset_path, out string[] dependencies)
+        {
+            dependencies = Array.Empty<string>();
+            //如果 本身是atlas, 要断开atlas对sprite的依赖
+            if (_InnerData.AllAtlas.ContainsKey(asset_path))
+            {
+                return true;
+            }
+            _temp_set.Clear();
+            if (!_Process_GetSpriteDependency(_InnerData, asset_path, _temp_set))
+                return false;
+            
+            {
+                dependencies = new string[_temp_set.Count];
+                int index = 0;
+                foreach (var p in _temp_set)
+                {
+                    dependencies[index++] = p;
+                }
+                return true;
+            }
+        }
+
+
 
         /// <summary>
         /// 用来处理Atlas的依赖关系, 传递的参数, 都是 调用 AssetDatabase
         /// public string[] GetDependencies(string pathName, bool recursive)
-        /// {
-        ///     var ret = AssetDatabase.GetDependencies(pathName, recursive);
-        ///     return AtlasUtil.ProcessDependency(pathName, recursive, ret);
+        /// {        
+        ///     return AtlasDependencyUtil.ProcessDependency(pathName, recursive, AssetDatabase.GetDependencies(pathName, recursive));
         /// }
         /// </summary>
         public string[] ProcessDependency(string asset_path, bool recursive, string[] dependend_asset_paths)
@@ -137,11 +167,11 @@ namespace FH.AssetBundleBuilder.Ed
             }
         }
 
-        private static void _Process_GetSpriteDependency(InnerData inner_data, string sprite_path, HashSet<string> temp_out)
+        private static bool _Process_GetSpriteDependency(InnerData inner_data, string sprite_path, HashSet<string> temp_out)
         {
             //main_atlas ==null 说明是弱引用, 不要变成强依赖, 因为可能是通过别的方式来加载的
             if (!inner_data.Sprite2Atlas.TryGetValue(sprite_path, out var main_atlas))
-                return;
+                return false;
 
             if (inner_data.AllAtlas[main_atlas])
                 temp_out.Add(main_atlas);
@@ -154,35 +184,26 @@ namespace FH.AssetBundleBuilder.Ed
                         temp_out.Add(variant_atla);
                 }
             }
+
+            return true;
         }
 
         private static void _Build_ProcessMainAtlas(ref bool succ, InnerData inner_data, SpriteAtlas atlas, string atlas_path)
         {
-            UnityEngine.Object[] packables = atlas.GetPackables();
-
-            foreach (UnityEngine.Object packable in packables)
+            var sprites = AssetDatabase.GetDependencies(atlas_path, false);
+            foreach (var sprite_path in sprites)
             {
-                string sprite_path = AssetDatabase.GetAssetPath(packable);
-                if (packable is Sprite sprite)
+                //Debug.Log($"{atlas_path} dep {sprite_path}");
+                if (inner_data.Sprite2Atlas.TryAdd(sprite_path, atlas_path))
+                    continue;
+
+                if (inner_data.Sprite2Atlas.TryGetValue(sprite_path, out var old_atlas_path))
                 {
-                    _Build_AddSprite2Atlas(ref succ, inner_data, sprite_path, atlas_path);
-                }
-                else if (packable is Texture texture)
-                {
-                    Sprite texture_sprite = AssetDatabase.LoadAssetAtPath<Sprite>(sprite_path);
-                    if (texture_sprite == null)
+                    if (old_atlas_path == atlas_path)
                         continue;
 
-                    _Build_AddSprite2Atlas(ref succ, inner_data, sprite_path, atlas_path);
-                }
-
-                else if (packable is DefaultAsset default_Asset)
-                {
-                    var sprite_guids = AssetDatabase.FindAssets("t:Sprite", new string[] { sprite_path });
-                    foreach (var p in sprite_guids)
-                    {
-                        _Build_AddSprite2Atlas(ref succ, inner_data, AssetDatabase.GUIDToAssetPath(p), atlas_path);
-                    }
+                    succ = false;
+                    Debug.LogError($"Sprite {sprite_path} 被多个Atlas包含 \n{old_atlas_path}\n{atlas_path}\n");
                 }
             }
         }
@@ -203,21 +224,6 @@ namespace FH.AssetBundleBuilder.Ed
             }
 
             list.Add(variant_atlas_path);
-        }
-
-        private static void _Build_AddSprite2Atlas(ref bool succ, InnerData inner_data, string sprite_path, string atlas_path)
-        {
-            if (!inner_data.Sprite2Atlas.TryGetValue(sprite_path, out var old_atlas_path))
-            {
-                inner_data.Sprite2Atlas.Add(sprite_path, atlas_path);
-                return;
-            }
-
-            if (old_atlas_path == atlas_path)
-                return;
-
-            succ = false;
-            Debug.LogError($"Sprite {sprite_path} 被多个Atlas包含 \n{old_atlas_path}\n{atlas_path}\n");
         }
     }
 }

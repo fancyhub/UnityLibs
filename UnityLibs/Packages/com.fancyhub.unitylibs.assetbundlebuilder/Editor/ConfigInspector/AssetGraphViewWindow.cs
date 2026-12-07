@@ -85,7 +85,16 @@ namespace FH.AssetBundleBuilder.Ed
             {
                 if (GUILayout.Button("Open graph.json", EditorStyles.toolbarButton, GUILayout.Width(105)))
                 {
-                    string path = EditorUtility.OpenFilePanel("Select graph.json", Application.dataPath, "json");
+                    var dir = Application.dataPath;
+                    if(!string.IsNullOrEmpty(_graphPath))
+                    {
+                        var temp_dir = System.IO.Path.GetDirectoryName(_graphPath);
+                        if (System.IO.Directory.Exists(temp_dir))
+                        {
+                            dir = temp_dir;
+                        }
+                    }
+                    string path = EditorUtility.OpenFilePanel("Select graph.json", dir, "json");
                     if (!string.IsNullOrEmpty(path))
                         LoadGraph(path);
                 }
@@ -184,8 +193,8 @@ namespace FH.AssetBundleBuilder.Ed
         private readonly Action _repaint;
         private readonly HashSet<string> _roots = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private readonly AssetPathListView _candidatesView = new AssetPathListView("Exported Assets");
-        private readonly AssetPathListView _rootsView = new AssetPathListView("Load Roots");
-        private readonly AssetPathListView _dependenciesView = new AssetPathListView("All Dependencies (Including Self)");
+        private readonly AssetBundlePathListView _rootsView = new AssetBundlePathListView("Load Roots");
+        private readonly AssetBundlePathListView _dependenciesView = new AssetBundlePathListView("All Dependencies (Including Self)");
         private AssetGraph _graph;
 
         public AssetGraphLoadSimulationView(Action repaint)
@@ -200,8 +209,8 @@ namespace FH.AssetBundleBuilder.Ed
             _graph = graph;
             _roots.Clear();
             _candidatesView.Items = graph.Assets.Where(a => a.Export).Select(a => a.Path).OrderBy(p => p, StringComparer.OrdinalIgnoreCase).ToList();
-            _rootsView.Items = new List<string>();
-            _dependenciesView.Items = new List<string>();
+            _rootsView.Items = new List<AssetBundlePathItem>();
+            _dependenciesView.Items = new List<AssetBundlePathItem>();
         }
 
         public void OnGUI(AssetGraph graph, float windowHeight)
@@ -210,12 +219,14 @@ namespace FH.AssetBundleBuilder.Ed
             using (new EditorGUILayout.HorizontalScope())
             {
                 GUILayout.FlexibleSpace();
+                if (GUILayout.Button("Clear Load Roots", GUILayout.Width(120)))
+                    ClearRoots();
                 if (GUILayout.Button("Export CSV", GUILayout.Width(90)))
                     ExportCsv();
             }
             Rect rect = GUILayoutUtility.GetRect(0, Mathf.Max(280, windowHeight - 140), GUILayout.ExpandWidth(true));
             Rect[] columns = SplitColumns(rect);
-            _dependenciesView.Items = GetDependencies().ToList();
+            _dependenciesView.Items = CreateBundleItems(GetDependencies());
             _candidatesView.OnGUI(columns[0]);
             _rootsView.OnGUI(columns[1]);
             _dependenciesView.OnGUI(columns[2]);
@@ -224,14 +235,21 @@ namespace FH.AssetBundleBuilder.Ed
         private void AddRoot(string path)
         {
             _roots.Add(path);
-            _rootsView.Items = _roots.OrderBy(p => p, StringComparer.OrdinalIgnoreCase).ToList();
+            _rootsView.Items = CreateBundleItems(_roots);
             _repaint();
         }
 
         private void RemoveRoot(string path)
         {
             _roots.Remove(path);
-            _rootsView.Items = _roots.OrderBy(p => p, StringComparer.OrdinalIgnoreCase).ToList();
+            _rootsView.Items = CreateBundleItems(_roots);
+            _repaint();
+        }
+
+        private void ClearRoots()
+        {
+            _roots.Clear();
+            _rootsView.Items = new List<AssetBundlePathItem>();
             _repaint();
         }
 
@@ -265,18 +283,25 @@ namespace FH.AssetBundleBuilder.Ed
             if (string.IsNullOrEmpty(path))
                 return;
             List<string> candidates = _graph.Assets.Where(a => a.Export).Select(a => a.Path).OrderBy(p => p, StringComparer.OrdinalIgnoreCase).ToList();
-            List<string> roots = _roots.OrderBy(p => p, StringComparer.OrdinalIgnoreCase).ToList();
-            List<string> deps = GetDependencies().ToList();
-            List<string[]> rows = new List<string[]> { new[] { "Exported Assets", "Load Roots", "All Dependencies (Including Self)" } };
+            List<AssetBundlePathItem> roots = CreateBundleItems(_roots);
+            List<AssetBundlePathItem> deps = CreateBundleItems(GetDependencies());
+            List<string[]> rows = new List<string[]> { new[] { "Exported Assets", "Load Roots", "Load Root Bundles", "All Dependencies (Including Self)", "Dependency Bundles" } };
             int count = Mathf.Max(candidates.Count, Mathf.Max(roots.Count, deps.Count));
             for (int i = 0; i < count; i++)
-                rows.Add(new[] { ValueAt(candidates, i), ValueAt(roots, i), ValueAt(deps, i) });
+                rows.Add(new[] { ValueAt(candidates, i), ValueAt(roots, i, true), ValueAt(roots, i, false), ValueAt(deps, i, true), ValueAt(deps, i, false) });
             AssetGraphCsv.Write(path, rows);
         }
 
         private static string ValueAt(List<string> values, int index)
         {
             return index < values.Count ? values[index] : string.Empty;
+        }
+
+        private static string ValueAt(List<AssetBundlePathItem> values, int index, bool path)
+        {
+            if (index >= values.Count)
+                return string.Empty;
+            return path ? values[index].Path : values[index].Bundles;
         }
 
         private static Rect[] SplitColumns(Rect rect)
@@ -290,14 +315,34 @@ namespace FH.AssetBundleBuilder.Ed
                 new Rect(rect.x + width * 2f, rect.y, width - gap, rect.height),
             };
         }
+
+        private List<AssetBundlePathItem> CreateBundleItems(IEnumerable<string> paths)
+        {
+            return paths.OrderBy(p => p, StringComparer.OrdinalIgnoreCase).Select(path => new AssetBundlePathItem
+            {
+                Path = path,
+                Bundles = GetBundleNames(path),
+            }).ToList();
+        }
+
+        private string GetBundleNames(string path)
+        {
+            AssetGraph.Asset asset = _graph.Assets.FirstOrDefault(a => string.Equals(a.Path, path, StringComparison.OrdinalIgnoreCase));
+            if (asset == null)
+                return string.Empty;
+            return string.Join(", ", _graph.Bundles
+                .Where(bundle => bundle.Assets != null && bundle.Assets.Contains(asset.Index))
+                .Select(bundle => bundle.Name)
+                .ToArray());
+        }
     }
 
     internal sealed class AssetGraphReverseDependencyView
     {
         private readonly Action _repaint;
         private readonly AssetPathListView _assetsView = new AssetPathListView("All Assets");
-        private readonly AssetPathListView _directView = new AssetPathListView("Direct Dependents");
-        private readonly AssetPathListView _recursiveView = new AssetPathListView("Recursive Dependents");
+        private readonly AssetBundlePathListView _directView = new AssetBundlePathListView("Direct Dependents");
+        private readonly AssetBundlePathListView _recursiveView = new AssetBundlePathListView("Recursive Dependents");
         private AssetGraph _graph;
         private string _selectedPath;
 
@@ -312,8 +357,8 @@ namespace FH.AssetBundleBuilder.Ed
             _graph = graph;
             _selectedPath = null;
             _assetsView.Items = graph.Assets.Select(a => a.Path).OrderBy(p => p, StringComparer.OrdinalIgnoreCase).ToList();
-            _directView.Items = new List<string>();
-            _recursiveView.Items = new List<string>();
+            _directView.Items = new List<AssetBundlePathItem>();
+            _recursiveView.Items = new List<AssetBundlePathItem>();
         }
 
         public void OnGUI(AssetGraph graph, float windowHeight)
@@ -327,8 +372,8 @@ namespace FH.AssetBundleBuilder.Ed
             }
             Rect rect = GUILayoutUtility.GetRect(0, Mathf.Max(280, windowHeight - 140), GUILayout.ExpandWidth(true));
             Rect[] columns = SplitColumns(rect);
-            _directView.Items = GetReverseDependencies(false).ToList();
-            _recursiveView.Items = GetReverseDependencies(true).ToList();
+            _directView.Items = CreateBundleItems(GetReverseDependencies(false));
+            _recursiveView.Items = CreateBundleItems(GetReverseDependencies(true));
             _assetsView.OnGUI(columns[0]);
             _directView.OnGUI(columns[1]);
             _recursiveView.OnGUI(columns[2]);
@@ -356,24 +401,51 @@ namespace FH.AssetBundleBuilder.Ed
             return result.Select(i => _graph.Assets[i].Path).OrderBy(p => p, StringComparer.OrdinalIgnoreCase);
         }
 
+        private List<AssetBundlePathItem> CreateBundleItems(IEnumerable<string> paths)
+        {
+            return paths.OrderBy(p => p, StringComparer.OrdinalIgnoreCase).Select(path => new AssetBundlePathItem
+            {
+                Path = path,
+                Bundles = GetBundleNames(path),
+            }).ToList();
+        }
+
+        private string GetBundleNames(string path)
+        {
+            AssetGraph.Asset asset = _graph.Assets.FirstOrDefault(a => string.Equals(a.Path, path, StringComparison.OrdinalIgnoreCase));
+            if (asset == null)
+                return string.Empty;
+            return string.Join(", ", _graph.Bundles
+                .Where(bundle => bundle.Assets != null && bundle.Assets.Contains(asset.Index))
+                .Select(bundle => bundle.Name)
+                .ToArray());
+        }
+
         private void ExportCsv()
         {
             string path = EditorUtility.SaveFilePanel("Export Reverse Dependencies", Application.dataPath, "reverse-dependencies", "csv");
             if (string.IsNullOrEmpty(path))
                 return;
             List<string> assets = _graph.Assets.Select(a => a.Path).OrderBy(p => p, StringComparer.OrdinalIgnoreCase).ToList();
-            List<string> direct = GetReverseDependencies(false).ToList();
-            List<string> recursive = GetReverseDependencies(true).ToList();
-            List<string[]> rows = new List<string[]> { new[] { "All Assets", "Direct Dependents", "Recursive Dependents" } };
+            List<AssetBundlePathItem> direct = CreateBundleItems(GetReverseDependencies(false));
+            List<AssetBundlePathItem> recursive = CreateBundleItems(GetReverseDependencies(true));
+            List<string[]> rows = new List<string[]> { new[] { "All Assets", "Direct Dependents", "Direct Dependent Bundles", "Recursive Dependents", "Recursive Dependent Bundles" } };
             int count = Mathf.Max(assets.Count, Mathf.Max(direct.Count, recursive.Count));
             for (int i = 0; i < count; i++)
-                rows.Add(new[] { ValueAt(assets, i), ValueAt(direct, i), ValueAt(recursive, i) });
+                rows.Add(new[] { ValueAt(assets, i), ValueAt(direct, i, true), ValueAt(direct, i, false), ValueAt(recursive, i, true), ValueAt(recursive, i, false) });
             AssetGraphCsv.Write(path, rows);
         }
 
         private static string ValueAt(List<string> values, int index)
         {
             return index < values.Count ? values[index] : string.Empty;
+        }
+
+        private static string ValueAt(List<AssetBundlePathItem> values, int index, bool path)
+        {
+            if (index >= values.Count)
+                return string.Empty;
+            return path ? values[index].Path : values[index].Bundles;
         }
 
         private static Rect[] SplitColumns(Rect rect)
@@ -484,9 +556,84 @@ namespace FH.AssetBundleBuilder.Ed
         }
     }
 
+    internal sealed class AssetBundlePathItem
+    {
+        public string Path;
+        public string Bundles;
+    }
+
+    internal sealed class AssetBundlePathListView : TreeView
+    {
+        private readonly List<AssetBundlePathItem> _items = new List<AssetBundlePathItem>();
+        public Action<string> DoubleClickedCallback;
+        public List<AssetBundlePathItem> Items
+        {
+            set
+            {
+                _items.Clear();
+                if (value != null)
+                    _items.AddRange(value);
+                Reload();
+            }
+        }
+
+        public AssetBundlePathListView(string title) : base(new TreeViewState(), CreateHeader(title))
+        {
+            rowHeight = 20;
+            showAlternatingRowBackgrounds = true;
+            showBorder = true;
+        }
+
+        public override void OnGUI(Rect rect)
+        {
+            float availableWidth = Mathf.Max(220f, rect.width - 2f);
+            multiColumnHeader.state.columns[0].width = availableWidth * 0.62f;
+            multiColumnHeader.state.columns[1].width = availableWidth * 0.38f;
+            base.OnGUI(rect);
+        }
+
+        protected override TreeViewItem BuildRoot()
+        {
+            TreeViewItem root = new TreeViewItem(-1, -1) { children = new List<TreeViewItem>() };
+            for (int i = 0; i < _items.Count; i++)
+                root.children.Add(new TreeViewItem(i, 0, _items[i].Path));
+            return root;
+        }
+
+        protected override void RowGUI(RowGUIArgs args)
+        {
+            AssetBundlePathItem item = _items[args.item.id];
+            DrawCell(args.GetCellRect(0), item.Path);
+            DrawCell(args.GetCellRect(1), item.Bundles);
+        }
+
+        protected override void DoubleClickedItem(int id)
+        {
+            if (id >= 0 && id < _items.Count)
+                DoubleClickedCallback?.Invoke(_items[id].Path);
+        }
+
+        private static void DrawCell(Rect rect, string value)
+        {
+            GUI.Label(rect, value);
+            AssetGraphClipboard.HandleContextClick(rect, value);
+        }
+
+        private static MultiColumnHeader CreateHeader(string title)
+        {
+            return new MultiColumnHeader(new MultiColumnHeaderState(new[]
+            {
+                new MultiColumnHeaderState.Column { headerContent = new GUIContent(title), autoResize = true, minWidth = 80 },
+                new MultiColumnHeaderState.Column { headerContent = new GUIContent("Asset Bundles"), autoResize = true, minWidth = 80 },
+            }));
+        }
+    }
+
     internal sealed class AssetPathListView : TreeView
     {
         private List<string> _items = new List<string>();
+        private readonly SearchField _searchField = new SearchField();
+        private string _filter = string.Empty;
         public Action<string> SelectionChangedCallback;
         public Action<string> DoubleClickedCallback;
         public List<string> Items { set { _items = value ?? new List<string>(); Reload(); } }
@@ -498,12 +645,35 @@ namespace FH.AssetBundleBuilder.Ed
             showBorder = true;
         }
 
+        public override void OnGUI(Rect rect)
+        {
+            Rect searchRect = new Rect(rect.x, rect.y, rect.width, EditorGUIUtility.singleLineHeight);
+            string filter = _searchField.OnToolbarGUI(searchRect, _filter);
+            if (!string.Equals(filter, _filter, StringComparison.Ordinal))
+            {
+                _filter = filter;
+                Reload();
+            }
+
+            rect.y += searchRect.height + 2f;
+            rect.height -= searchRect.height + 2f;
+            base.OnGUI(rect);
+        }
+
         protected override TreeViewItem BuildRoot()
         {
             TreeViewItem root = new TreeViewItem(-1, -1) { children = new List<TreeViewItem>() };
             for (int i = 0; i < _items.Count; i++)
                 root.children.Add(new TreeViewItem(i, 0, _items[i]));
             return root;
+        }
+
+        protected override IList<TreeViewItem> BuildRows(TreeViewItem root)
+        {
+            if (string.IsNullOrEmpty(_filter))
+                return base.BuildRows(root);
+
+            return root.children.Where(item => item.displayName.IndexOf(_filter, StringComparison.OrdinalIgnoreCase) >= 0).ToList();
         }
 
         protected override void RowGUI(RowGUIArgs args)

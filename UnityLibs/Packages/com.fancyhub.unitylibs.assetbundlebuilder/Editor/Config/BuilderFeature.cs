@@ -37,6 +37,8 @@ namespace FH.AssetBundleBuilder.Ed
 
         public DateTime StartTime;
 
+        public System.Object UserData;
+
 
         // 中途的输出
         public AssetGraph AssetGraph;
