@@ -39,6 +39,11 @@ namespace FH.AssetBundleBuilder.Ed
             UnityEngine.Debug.LogError(msg);
         }
 
+        public static void Error(System.Exception e)
+        {
+            UnityEngine.Debug.LogException(e);
+        }
+
         public static void Assert(bool cond)
         {
             UnityEngine.Debug.Assert(cond);

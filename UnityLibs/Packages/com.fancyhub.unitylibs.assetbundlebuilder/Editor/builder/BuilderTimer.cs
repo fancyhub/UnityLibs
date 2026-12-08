@@ -27,12 +27,20 @@ namespace FH.AssetBundleBuilder.Ed
             Intend++;
         }
 
+        public BuilderTimer(string msg, int curStep, int totalStep)
+            : this($"{curStep} / {totalStep} . {msg}")
+        {            
+            UnityEditor.EditorUtility.DisplayProgressBar("Build", msg, curStep / (float)totalStep);
+        }
+
         public void Dispose()
         {
             var end_time = DateTime.Now;
             var elapsed = end_time - _start_time;
             Intend--;
             BuilderLog.Log($"{_GetIntendStr(Intend)}End: {_msg} ..............., {elapsed.TotalSeconds}s");
+
+            UnityEditor.EditorUtility.ClearProgressBar();
         }
 
         private string _GetIntendStr(int intend)

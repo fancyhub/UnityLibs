@@ -40,6 +40,8 @@ namespace FH.AssetBundleBuilder.Ed
 
         public List<string> CollectDirectDeps(string asset_path, EAssetObjType asset_type)
         {
+            if (_cache == null)
+                return _Filter(AssetDatabase.GetDependencies(asset_path, false));
             return _Filter(_cache.GetDependencies(asset_path));
         }
 

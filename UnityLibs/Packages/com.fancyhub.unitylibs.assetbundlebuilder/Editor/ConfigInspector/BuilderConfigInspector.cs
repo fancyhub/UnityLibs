@@ -38,13 +38,7 @@ namespace FH.AssetBundleBuilder.Ed
                 {
                     AssetBundleBuilderConfig configTarget = target as AssetBundleBuilderConfig;
                     Builder.Build(configTarget, EditorUserBuildSettings.activeBuildTarget, EBuildPipeline.Simulate);
-                }
-
-                if (UnityEngine.GUILayout.Button("Build Fake"))
-                {
-                    AssetBundleBuilderConfig configTarget = target as AssetBundleBuilderConfig;
-                    Builder.Build(configTarget, EditorUserBuildSettings.activeBuildTarget, EBuildPipeline.Fake);
-                }
+                }                
             }
             UnityEngine.GUILayout.EndHorizontal();
 
@@ -89,7 +83,11 @@ namespace FH.AssetBundleBuilder.Ed
 
 
             EditorGUILayout.Space(10);
-            _BundleRulerDrawer.Draw("[Bundle Rulers]");
+            EditorGUILayout.TextField("[Bundle Rulers]", EditorStyles.linkLabel);
+            GUIDrawerUtil.DrawHorizontalGUILine();
+            EditorGUILayout.PropertyField(serializedObject.FindProperty("BundleGroupPolicy"), true);
+            EditorGUILayout.PropertyField(serializedObject.FindProperty("BundleSplitPolicy"), true);
+            _BundleRulerDrawer.Draw(null);
 
 
 
@@ -101,7 +99,6 @@ namespace FH.AssetBundleBuilder.Ed
             EditorGUILayout.TextField("[Builder]", EditorStyles.linkLabel);
             GUIDrawerUtil.DrawHorizontalGUILine();
             {
-
                 var propBundleBuilder = serializedObject.FindProperty("BundleBuilder");
                 EditorGUILayout.PropertyField(propBundleBuilder, true);
 

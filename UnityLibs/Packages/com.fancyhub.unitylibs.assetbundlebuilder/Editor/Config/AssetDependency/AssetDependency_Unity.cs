@@ -29,7 +29,6 @@ namespace FH.AssetBundleBuilder.Ed
         public Dictionary<string, List<string>> _ShaderDeps;
 
 
-
         public override IAssetDependency GetAssetDependency(ABBuildContext context)
         {
             if (!context.IsSuit(BuildPipeline))

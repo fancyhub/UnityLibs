@@ -16,7 +16,6 @@ namespace FH.AssetBundleBuilder.Ed
     public enum EBuildPipeline
     {
         Normal,
-        Fake,
         Simulate,
     }
 
@@ -24,10 +23,21 @@ namespace FH.AssetBundleBuilder.Ed
     public enum EBuildPipelineMask
     {
         Normal = 1 << EBuildPipeline.Normal,
-        Fake = 1 << EBuildPipeline.Fake,
         Simulate = 1 << EBuildPipeline.Simulate,
     }
 
+    public enum EBundleGroupPolicy
+    {
+        Strict,//严格
+        IgnoreCycleGroupRequest, //忽略把asset 放到某个指定bundle的操作
+        AutoBreakGroup, //自动断开依赖
+    }
+
+    public enum EBundleSplitPolicy
+    {
+        Greedy,
+        Pure,
+    }    
 
     public class ABBuildContext
     {
@@ -35,10 +45,14 @@ namespace FH.AssetBundleBuilder.Ed
         public EBuildPipeline Pipeline;
         public string OutputDir;
 
+        public EBundleGroupPolicy BundleGroupPolicy;
+        public EBundleSplitPolicy BundleSplitPolicy;
+
+        public AssetGraph AssetGraphInput;
+
         public DateTime StartTime;
 
         public System.Object UserData;
-
 
         // 中途的输出
         public AssetGraph AssetGraph;
@@ -48,7 +62,7 @@ namespace FH.AssetBundleBuilder.Ed
         {
             uint m = 1u << (int)Pipeline;
 
-            return (((uint)mask) & m)!=0;
+            return (((uint)mask) & m) != 0;
         }
     }
 
@@ -83,7 +97,7 @@ namespace FH.AssetBundleBuilder.Ed
     /// </summary>
     public abstract class BuilderAssetCollector : ScriptableObject
     {
-        public bool Enable;
+        public bool Enable = true;
         public abstract IAssetCollector GetAssetCollector(ABBuildContext context);
     }
 
@@ -168,4 +182,73 @@ namespace FH.AssetBundleBuilder.Ed
         public abstract void OnPostBuild(ABBuildContext context);
     }
 
+    public abstract class AssetInput : ScriptableObject, IPreBuild, IAssetCollector, IBundleRuler, ITagRuler
+    {
+        [System.Serializable]
+        public struct CacheItem
+        {
+            public string Path;
+            public string AddressName;
+            public string BundleName;
+            public string[] Tags;
+        }
+
+        private Dictionary<string, CacheItem> _CacheDict = new Dictionary<string, CacheItem>();
+        private DateTime _CacheTime;
+
+
+        public virtual List<(string path, string address)> GetAllAssets(ABBuildContext context)
+        {
+            OnPreBuild(context);
+            List<(string path, string address)> ret = new List<(string path, string address)>(_CacheDict.Count);
+            foreach (var p in _CacheDict)
+            {
+                ret.Add((p.Key, p.Value.AddressName));
+            }
+            return ret;
+        }
+
+        public virtual string GetBundleName(ABBuildContext context, string asset_path, EAssetObjType asset_type, bool need_export)
+        {
+            OnPreBuild(context);
+            if (!_CacheDict.TryGetValue(asset_path, out var item))
+                return null;
+
+            return item.BundleName;
+        }
+
+        public virtual void GenTags(ABBuildContext context, string bundle_name, List<string> assets_list, HashSet<string> out_tags)
+        {
+            OnPreBuild(context);
+            foreach (var asset_path in assets_list)
+            {
+                if (!_CacheDict.TryGetValue(asset_path, out var item) || item.Tags == null || item.Tags.Length == 0)
+                    continue;
+
+                foreach (var p in item.Tags)
+                    out_tags.Add(p);
+            }
+        }
+
+        public virtual void OnPreBuild(ABBuildContext context)
+        {
+            if (_CacheTime == context.StartTime)
+                return;
+            _CacheTime = context.StartTime;
+            _CacheDict.Clear();
+
+            var t = BuildCache();
+            if (t != null)
+            {
+                _CacheDict.EnsureCapacity(t.Count);
+                foreach (var p in t)
+                {
+                    _CacheDict[p.Path] = p;
+                }
+            }
+        }
+
+        protected abstract List<CacheItem> BuildCache();
+
+    }
 }

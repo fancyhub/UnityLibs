@@ -83,17 +83,12 @@ namespace FH.AssetBundleBuilder.Ed
             }
             return ret;
         }
+        
 
-        public ICollection<AssetObj> GetAllObjects()
+        public IReadOnlyCollection<KeyValuePair<string, AssetObj>> GetAllObjects()
         {
-            return _objs_map.Values;
-        }
-
-        public void CheckCycleDep()
-        {
-            AssetObjectCycleDepChecker _cycle_dep_checker = new AssetObjectCycleDepChecker();
-            _cycle_dep_checker.HasCycleDep(_objs_map.Values);
-        }
+            return _objs_map;
+        } 
  
         private AssetObj _CreateAssetObject(string path, AssetObjectCycleDep cycle_dep)
         { 
@@ -202,7 +197,7 @@ namespace FH.AssetBundleBuilder.Ed
                 }
 
                 stack.Add(obj);
-                foreach (var a in obj.GetDepObjs())
+                foreach (var a in obj.GetDirectDepObjs())
                 {
                     if (_find_cycle_dep_objs(a, stack))
                     {
@@ -225,90 +220,41 @@ namespace FH.AssetBundleBuilder.Ed
                 //从first_index 到最后一个都算是一组，相互依赖
 
                 HashSet<AssetObj> cycle_objs = new HashSet<AssetObj>();
-                HashSet<AssetObj> dep_objs = new HashSet<AssetObj>();
+                HashSet<AssetObj> cycle_direct_dep_objs = new HashSet<AssetObj>();
                 for (int i = first_index; i < count - 1; i++)
                 {
                     AssetObj self_obj = stack[i];
 
                     cycle_objs.Add(self_obj);
 
-                    if (self_obj.GetCycleDepObjGroup() != null)
+                    if (self_obj.GetCycleObjs() != null)
                     {
-                        foreach (var bb in self_obj.GetCycleDepObjGroup())
+                        foreach (var bb in self_obj.GetCycleObjs())
                         {
                             cycle_objs.Add(bb);
                         }
                     }
 
-                    foreach (var bb in self_obj.GetDepObjs())
+                    foreach (var bb in self_obj.GetDirectDepObjs())
                     {
-                        dep_objs.Add(bb);
+                        cycle_direct_dep_objs.Add(bb);
                     }
                 }
 
                 foreach (var a in cycle_objs)
                 {
-                    dep_objs.Remove(a);
+                    cycle_direct_dep_objs.Remove(a);
                 }
+
 
                 foreach (var a in cycle_objs)
                 {
-                    a.SetDepsObjs(dep_objs, cycle_objs);
+                    a.SetCycleObjs(cycle_objs, cycle_direct_dep_objs);
                 }
             }
         }
 
-
-        /// <summary>
-        /// 检查循环依赖的问题
-        /// </summary>
-        private class AssetObjectCycleDepChecker
-        {
-            HashSet<AssetObj> _checked_objs = new HashSet<AssetObj>();
-            Stack<AssetObj> _stack = new Stack<AssetObj>();
-
-            /// <summary>
-            /// 没有循环依赖，就返回false
-            /// 如果有循环依赖，返回true
-            /// </summary>        
-            public bool HasCycleDep(ICollection<AssetObj> objs_set)
-            {
-                //检查循环引用的问题            
-                bool ret = false;
-                foreach (AssetObj obj in objs_set)
-                {
-                    bool is_cycle = _CheckCycleDep(obj);
-                    if (!is_cycle)
-                        continue;
-
-                    ret = true;
-                    BuilderLog.Assert(!is_cycle);
-                }
-                return ret;
-            }
-
-            private bool _CheckCycleDep(AssetObj node)
-            {
-                bool ret = false;
-                if (_stack.Contains(node))
-                    return true;
-
-                if (_checked_objs.Contains(node))
-                {
-                    return false;
-                }
-
-                _stack.Push(node);
-                foreach (var child in node.GetDepObjs())
-                {
-                    if (_CheckCycleDep(child))
-                        return true;
-                }
-                _checked_objs.Add(node);
-                _stack.Pop();
-                return ret;
-            }
-        }
+         
         #endregion
 
     }

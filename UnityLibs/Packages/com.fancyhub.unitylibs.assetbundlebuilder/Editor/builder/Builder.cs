@@ -34,11 +34,14 @@ namespace FH.AssetBundleBuilder.Ed
             EBuildPipeline pipeline = EBuildPipeline.Normal,
             System.Object userData = null)
         {
+            Debug.Log($"Build Asset Bundle With Config {AssetDatabase.GetAssetPath(config)}", config);
             ABBuildContext context = new ABBuildContext()
             {
                 Target = target,
                 Pipeline = pipeline,
                 OutputDir = config.GetOutputDir(target),
+                BundleGroupPolicy = config.BundleGroupPolicy,
+                BundleSplitPolicy = config.BundleSplitPolicy,
 
                 StartTime = DateTime.Now,
 
@@ -50,10 +53,10 @@ namespace FH.AssetBundleBuilder.Ed
             BuilderTimer.Intend = 0;
             using var _ = new BuilderTimer("Build Bundles");
             int cur_step = 1;
-            int total_steps = 9;
+            int total_steps = 10;
 
             //1. 预处理
-            using (new BuilderTimer($"{cur_step++}/{total_steps}. Pre Build"))
+            using (new BuilderTimer("Pre Build", cur_step++ ,total_steps))
             {
                 foreach (var p in config.PreBuild)
                 {
@@ -64,7 +67,7 @@ namespace FH.AssetBundleBuilder.Ed
 
             //2. 获取所有可寻址的资源
             List<(string path, string address)> fileList = null;
-            using (new BuilderTimer($"{cur_step++}/{total_steps}. Collect"))
+            using (new BuilderTimer("Collect Assets", cur_step++, total_steps))
             {
                 IAssetCollector assetCollection = config.GetAssetCollector(context);
                 fileList = assetCollection.GetAllAssets(context);
@@ -72,7 +75,7 @@ namespace FH.AssetBundleBuilder.Ed
 
             //3. 添加到 AssetObjMap, 建立依赖关系
             AssetObjMap assetMap = new AssetObjMap();
-            using (new BuilderTimer($"{cur_step++}/{total_steps}. Dep"))
+            using (new BuilderTimer("Collect Dep", cur_step++, total_steps))
             {
                 IAssetDependency assetDep = config.GetAssetDependency(context);
                 assetMap.SetDepCollection(assetDep);
@@ -80,47 +83,64 @@ namespace FH.AssetBundleBuilder.Ed
                 {
                     assetMap.AddObject(file.path, file.address);
                 }
-
                 assetDep.OnFinishCollect();
             }
-            //assetMap.CheckCycleDep();
 
-            //4. 分组
-            BundleNodeMap bundleMap = new BundleNodeMap();
-            using (new BuilderTimer($"{cur_step++}/{total_steps}. Group"))
+            //4. 收集名字
+            using (new BuilderTimer("Collect Bundle Names", cur_step++, total_steps))
             {
                 IBundleRuler bundle_ruler = config.GetBundleRuler(context);
-                foreach (var file in fileList)
+                foreach (var p in assetMap.GetAllObjects())
                 {
-                    var asset = assetMap.FindObject(file.path);
-
+                    AssetObj asset = p.Value;
                     string bundle_name = bundle_ruler.GetBundleName(context, asset.FilePath, asset.AssetType, asset.NeedExport);
                     if (!string.IsNullOrEmpty(bundle_name))
-                        bundleMap.Add(asset, bundle_name);
+                        asset.NamedBundleName = bundle_name;
+
                 }
-                bundleMap.Build();
             }
 
-
-            //5. 检查完整性, 是否 AssetMap里面所有的资源都有对应的包
-            using (new BuilderTimer($"{cur_step++}/{total_steps}. Check Group"))
+            //5. 创建asset group obj 
+            AssetGroupObjMap assetGroupMap = null;
+            using (new BuilderTimer("Create AssetGroupMap", cur_step++, total_steps))
             {
-                bundleMap.CheckAllAssetsInBundle(assetMap.GetAllObjects());
+                assetGroupMap = AssetGroupObjMap.Create(assetMap);
+                assetGroupMap.CalcAssetGroupDepth();
             }
 
 
-            // 6. 打tags
-            using (new BuilderTimer($"{cur_step++}/{total_steps}. Add Tags"))
+            //6. 分组
+            BundleNodeMap bundleMap = new BundleNodeMap(assetGroupMap);
+            using (new BuilderTimer("Group Bundles", cur_step++, total_steps))
+            {
+                try
+                {
+                    bundleMap.BuildGroup(context);
+
+                    bundleMap.FinalCheck(); 
+                }
+                catch (Exception ex)
+                {
+                    BuilderLog.Error(ex);
+                    //AssetGraph graph = AssetGraph.CreateFromBundleNodeMap(assetMap, bundleMap);
+                    //graph.SaveToDir(context.OutputDir, "graph_failed.json");
+                    throw ex;
+                }
+            }
+
+            // 7. 打tags
+            using (new BuilderTimer("Add Tags", cur_step++, total_steps))
             {
                 ITagRuler tag_rule = config.GetTagRuler(context);
                 List<string> asset_list = new List<string>(100);
                 foreach (var bundle in bundleMap.GetAllNodes())
                 {
-                    string bundle_name = bundle.GetNodeName(false);
+                    string bundle_name = bundle.GetNodeName();
                     asset_list.Clear();
-                    foreach (AssetObj asset in bundle)
+                    foreach (AssetGroupObj asset_group in bundle)
                     {
-                        asset_list.Add(asset.FilePath);
+                        foreach (AssetObj asset_obj in asset_group.GetAssets())
+                            asset_list.Add(asset_obj.FilePath);
                     }
                     tag_rule.GenTags(context, bundle_name, asset_list, bundle.Tags);
                 }
@@ -128,23 +148,23 @@ namespace FH.AssetBundleBuilder.Ed
                 bundleMap.BuildTags();
             }
 
-            //7. 生成 Graph
-            using (new BuilderTimer($"{cur_step++}/{total_steps}. Gen Graph"))
+            //8. 生成 Graph
+            using (new BuilderTimer("Gen Graph", cur_step++, total_steps))
             {
-                context.AssetGraph = AssetGraph.CreateFromBundleNodeMap(bundleMap);
+                context.AssetGraph = AssetGraph.CreateFromBundleNodeMap(assetMap, bundleMap);
             }
 
-            //8. 生成
-            FileUtil.CreateDir(context.OutputDir);
-            using (new BuilderTimer($"{cur_step++}/{total_steps}. Build Bundles"))
+            //9. 生成
+            using (new BuilderTimer("Build Unity Bundles", cur_step++, total_steps))
             {
+                FileUtil.CreateDir(context.OutputDir);
                 IBundleBuilder bundleBuilder = config.BundleBuilder.CreateBuilder(context);
                 bundleBuilder.Build(context);
             }
 
 
-            //9. 后处理
-            using (new BuilderTimer($"{cur_step++}/{total_steps}. Post Build"))
+            //10. 后处理
+            using (new BuilderTimer("Post Build", cur_step++, total_steps))
             {
                 foreach (var p in config.PostBuild)
                 {

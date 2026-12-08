@@ -20,6 +20,7 @@ namespace FH.AssetBundleBuilder.Ed
 
         //Path2Asset
         private Dictionary<string, Asset> _AssetDict = new Dictionary<string, Asset>();
+
         //Name2Asset
         private Dictionary<string, Bundle> _BundleDict = new Dictionary<string, Bundle>();
 
@@ -32,6 +33,7 @@ namespace FH.AssetBundleBuilder.Ed
             public string Address;
             public string GUID;
             public int[] Deps;
+            public string BundleName;
 
             public string GetAddressableName()
             {
@@ -70,7 +72,15 @@ namespace FH.AssetBundleBuilder.Ed
 
             _BundleDict.TryGetValue(bundleName, out var bundle);
             return bundle;
-        }         
+        }
+
+        public Asset FindAsset(string asset_path)
+        {
+            if (asset_path == null)
+                return null;
+            _AssetDict.TryGetValue(asset_path, out var asset);
+            return asset;
+        }
 
         public void GetAssetPathListInBundle(int bundle_index, List<string> out_asset_path_list)
         {
@@ -96,9 +106,9 @@ namespace FH.AssetBundleBuilder.Ed
             }
         }
 
-        public static AssetGraph CreateFromBundleNodeMap(BundleNodeMap bundle_map)
+        public static AssetGraph CreateFromBundleNodeMap(AssetObjMap asset_map, BundleNodeMap bundle_map)
         {
-            HashSet<AssetObj> assets_set = bundle_map.GetAllAssetObjects();
+            var assets_set = asset_map.GetAllObjects();
             List<Asset> assets_list = new List<Asset>(assets_set.Count);
             Dictionary<string, Asset> asset_dict = new Dictionary<string, Asset>(assets_set.Count);
 
@@ -109,10 +119,11 @@ namespace FH.AssetBundleBuilder.Ed
                 {
                     var asset = new Asset()
                     {
-                        Path = p.FilePath,
-                        Export = p.NeedExport,
-                        Address = p.AddressName,
-                        GUID = p.GUID,
+                        Path = p.Value.FilePath,
+                        Export = p.Value.NeedExport,
+                        Address = p.Value.AddressName,
+                        GUID = p.Value.GUID,
+                        BundleName = p.Value.NamedBundleName,
                     };
                     asset_dict.Add(asset.Path, asset);
                     assets_list.Add(asset);
@@ -134,7 +145,7 @@ namespace FH.AssetBundleBuilder.Ed
                 foreach (var p in assets_set)
                 {
                     temp_deps.Clear();
-                    foreach (var p2 in p.GetDirectDepObjs())
+                    foreach (var p2 in p.Value.GetDirectDepObjs())
                     {
                         asset_dict.TryGetValue(p2.FilePath, out Asset asset);
                         if (asset == null)
@@ -144,10 +155,10 @@ namespace FH.AssetBundleBuilder.Ed
                         temp_deps.Add(asset.Index);
                     }
 
-                    asset_dict.TryGetValue(p.FilePath, out Asset self);
+                    asset_dict.TryGetValue(p.Value.FilePath, out Asset self);
                     if (self == null)
                     {
-                        throw new Exception($"找不到Asset {p.FilePath}");
+                        throw new Exception($"找不到Asset {p.Value.FilePath}");
                     }
                     temp_deps.Sort();
                     self.Deps = temp_deps.ToArray();
@@ -167,21 +178,24 @@ namespace FH.AssetBundleBuilder.Ed
                 {
                     Bundle bundle = new Bundle()
                     {
-                        Name = p.GetNodeName(),
+                        Name = p.GetFinalNodeName(),
                     };
 
                     bundles_list.Add(bundle);
                     bundle_dict.Add(bundle.Name, bundle);
 
                     temp_assets.Clear();
-                    foreach (var p2 in p)
+                    foreach (AssetGroupObj asset_group_obj in p)
                     {
-                        asset_dict.TryGetValue(p2.FilePath, out Asset asset);
-                        if (asset == null)
+                        foreach(AssetObj asset_obj in asset_group_obj.GetAssets())
                         {
-                            throw new Exception($"找不到Asset {p2.FilePath}");
-                        }
-                        temp_assets.Add(asset.Index);
+                            asset_dict.TryGetValue(asset_obj.FilePath, out Asset asset);
+                            if (asset == null)
+                            {
+                                throw new Exception($"找不到Asset {asset_obj.FilePath}");
+                            }
+                            temp_assets.Add(asset.Index);
+                        }                        
                     }
                     bundle.Assets = temp_assets.ToArray();
                     bundle.Tags = p.GenTagsArray();
@@ -197,22 +211,22 @@ namespace FH.AssetBundleBuilder.Ed
             //4. 建立Bundle 依赖
             {
                 List<int> temp_deps = new List<int>();
-                foreach (var p in nodes_set)
+                foreach (BundleNode p in nodes_set)
                 {
                     temp_deps.Clear();
-                    foreach (var p2 in p.GetDepNodes())
+                    foreach (BundleNode p2 in p.GetDepNodes())
                     {
-                        bundle_dict.TryGetValue(p2.GetNodeName(), out var bundle);
+                        bundle_dict.TryGetValue(p2.GetFinalNodeName(), out var bundle);
                         if (bundle == null)
                         {
-                            throw new Exception($"找不到Bundle {p2.GetNodeName()}");
+                            throw new Exception($"找不到Bundle {p2.GetFinalNodeName()}");
                         }
                         temp_deps.Add(bundle.Index);
                     }
-                    bundle_dict.TryGetValue(p.GetNodeName(), out var self);
+                    bundle_dict.TryGetValue(p.GetFinalNodeName(), out var self);
                     if (self == null)
                     {
-                        throw new Exception($"找不到Bundle {p.GetNodeName()}");
+                        throw new Exception($"找不到Bundle {p.GetFinalNodeName()}");
                     }
                     temp_deps.Sort();
                     self.Deps = temp_deps.ToArray();
@@ -231,13 +245,13 @@ namespace FH.AssetBundleBuilder.Ed
 
         public void GetAssetList(int[] assetIndexList, List<Asset> outAssetList)
         {
-            if (assetIndexList == null )
+            if (assetIndexList == null)
                 return;
 
             foreach (var index in assetIndexList)
             {
                 outAssetList.Add(Assets[index]);
-            }            
+            }
         }
 
         public static AssetGraph LoadFromFile(string file_path)

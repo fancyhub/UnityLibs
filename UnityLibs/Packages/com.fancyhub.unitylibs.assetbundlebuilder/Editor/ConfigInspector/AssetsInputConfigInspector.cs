@@ -10,7 +10,6 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEditor;
 using UnityEditorInternal;
-using FH.Ed;
 
 namespace FH.AssetBundleBuilder.Ed
 {

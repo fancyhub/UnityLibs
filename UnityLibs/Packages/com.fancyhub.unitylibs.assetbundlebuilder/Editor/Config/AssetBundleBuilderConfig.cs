@@ -9,7 +9,6 @@ using System;
 using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
-using FH.Ed;
 
 namespace FH.AssetBundleBuilder.Ed
 {
@@ -38,6 +37,9 @@ namespace FH.AssetBundleBuilder.Ed
 
         [HideInInspector] public List<BuilderAssetCollector> AssetCollector = new List<BuilderAssetCollector>();
         [HideInInspector] public List<BuilderAssetDependency> AssetDependency = new List<BuilderAssetDependency>();
+
+        public EBundleGroupPolicy BundleGroupPolicy = EBundleGroupPolicy.Strict;
+        public EBundleSplitPolicy BundleSplitPolicy = EBundleSplitPolicy.Greedy;
 
         [HideInInspector] public List<BuilderBundleRuler> BundleRulers = new List<BuilderBundleRuler>();
         [HideInInspector] public List<BuilderTagRuler> TagRulers = new List<BuilderTagRuler>();
@@ -175,25 +177,25 @@ namespace FH.AssetBundleBuilder.Ed
             public List<(string path, string address)> GetAllAssets(ABBuildContext context)
             {
                 //1. 先获得所有list
-                List<List<(string path, string address)>> temp = new List<List<(string path, string address)>>();
+                List<List<(string path, string address)>> tempList = new List<List<(string path, string address)>>();
                 int count = 0;
                 foreach (var p in _Collectors)
                 {
                     var t = p.GetAllAssets(context);
                     if (t == null || t.Count == 0)
                         continue;
-                    temp.Add(t);
+                    tempList.Add(t);
                     count += t.Count;
                 }
 
 
                 //2. 只保留一份
-                Dictionary<string, string> tempDict = new Dictionary<string, string>(temp.Count);
-                foreach (var p in temp)
+                Dictionary<string, string> tempDict = new Dictionary<string, string>(count);
+                foreach (var list in tempList)
                 {
-                    foreach (var p2 in p)
+                    foreach (var item in list)
                     {
-                        tempDict[p2.path] = p2.address;
+                        tempDict[item.path] = item.address;
                     }
                 }
 

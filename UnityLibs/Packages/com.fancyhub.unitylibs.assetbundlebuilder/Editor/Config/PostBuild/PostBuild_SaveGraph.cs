@@ -20,11 +20,7 @@ namespace FH.AssetBundleBuilder.Ed
             {
                 case EBuildPipeline.Normal:
                     context.AssetGraph.SaveToDir(context.OutputDir, AssetGraph.CDefaultName);
-                    break;
-
-                case EBuildPipeline.Fake:
-                    context.AssetGraph.SaveToDir(context.OutputDir, "graph_fake.json");
-                    break;
+                    break;                
 
                 case EBuildPipeline.Simulate:
                     context.AssetGraph.SaveToDir(context.OutputDir, "graph_simulate.json");

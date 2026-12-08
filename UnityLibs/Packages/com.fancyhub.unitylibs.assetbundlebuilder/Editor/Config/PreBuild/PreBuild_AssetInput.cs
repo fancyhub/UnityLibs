@@ -1,6 +1,6 @@
 /*************************************************************************************
  * Author  : cunyu.fan
- * Time    : 2023/12/26
+ * Time    : 2023/12/18
  * Title   : 
  * Desc    : 
 *************************************************************************************/
@@ -11,18 +11,20 @@ using UnityEditor;
 namespace FH.AssetBundleBuilder.Ed
 {
     /// <summary>
-    /// 生成 config的cache, 该config会收集所有要export出来的文件列表
+    /// 预处理
     /// </summary>
-    public class PreBuild_AssetsInputConfigBuildCache : BuilderPreBuild
+    public class PreBuild_AssetInput : BuilderPreBuild
     {
-        public EBuildPipelineMask BuildPipeline = EBuildPipelineMask.Normal;
-        public AssetsInputConfig Config;
+        public EBuildPipelineMask Pipeline = EBuildPipelineMask.Normal;
+        public AssetInput Config;
+        
         public override void OnPreBuild(ABBuildContext context)
         {
-            if (!context.IsSuit(BuildPipeline))
+            if (Config == null)
                 return;
-
-            Config?.BuildCache(context.StartTime);
+            if (!context.IsSuit(Pipeline))
+                return;
+            Config.OnPreBuild(context);            
         }
     }
 }

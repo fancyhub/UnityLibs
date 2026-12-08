@@ -11,77 +11,40 @@ using System.Collections.Generic;
 namespace FH.AssetBundleBuilder.Ed
 {
     //最终要给mapnode 对应一个asset_bundle
-    public partial class BundleNode : IEnumerable<AssetObj>
-    {        
+    public partial class BundleNode : IEnumerable<AssetGroupObj>
+    {
         private static int S_NODE_ID_GEN = 0;
 
         public readonly int Id;
 
         private readonly string _Name = null;
         private string _NameWithGuid = null;
+        private string _TempName = null;
+        private bool _SortDirty = true;
 
         internal bool _IsSceneNode = false;
 
-        internal List<AssetObj> _main_objs = new List<AssetObj>();
-        internal List<AssetObj> _dep_objs = new List<AssetObj>();
+        internal List<AssetGroupObj> _main_objs = new List<AssetGroupObj>();
+        internal List<AssetGroupObj> _dep_objs = new List<AssetGroupObj>();
+
         internal HashSet<BundleNode> _dep_nodes = new HashSet<BundleNode>();
+        internal HashSet<BundleNode> _reverse_dep_nodes = new HashSet<BundleNode>();
+
+        internal HashSet<BundleNode> _virtual_dep_nodes = new HashSet<BundleNode>();
+        internal HashSet<BundleNode> _virtual_reverse_dep_nodes = new HashSet<BundleNode>();
         private HashSet<string> _tags;
-
-        //运行时候需要处理的
-        private bool _SortDirty = true;
-
-
-        public bool FlagNeedProcess { get; set; } = true;
 
 
         public BundleNode(string name)
         {
-            _Name = name;
             Id = S_NODE_ID_GEN++;
+            _Name = name;
         }
 
-        public bool IsEmpty()
-        {
-            if (_main_objs.Count > 0)
-                return false;
-            if (_dep_objs.Count > 0)
-                return false;
-            return true;
-        }
 
-        public List<AssetObj> GetMainObjs()
+        public List<AssetGroupObj> GetMainObjs()
         {
             return _main_objs;
-        }
-
-        public void AddMainObj(AssetObj obj)
-        {
-            if (_NameWithGuid != null)
-            {
-                BuilderLog.Error("名字已经创建了，不能添加新节点了");
-                return;
-            }
-
-            _SortDirty = true;
-            _main_objs.Add(obj);
-        }
-
-        public void AddDepObj(AssetObj obj)
-        {
-            if (_NameWithGuid != null)
-            {
-                BuilderLog.Error("名字已经创建了，不能添加新节点了");
-                return;
-            }
-
-            _SortDirty = true;
-            _dep_objs.Add(obj);
-        }
-
-        public bool RemoveDepObj(AssetObj obj)
-        {
-            _SortDirty = true;
-            return _dep_objs.Remove(obj);
         }
 
         public override int GetHashCode()
@@ -94,20 +57,8 @@ namespace FH.AssetBundleBuilder.Ed
             return _IsSceneNode;
         }
 
-        public bool IsObjInDepNodes(AssetObj obj)
-        {
-            foreach (var a in _dep_nodes)
-            {
-                if (a._dep_objs.Contains(obj))
-                    return true;
 
-                if (a.IsObjInDepNodes(obj))
-                    return true;
-            }
-            return false;
-        }
-
-        public List<AssetObj> GetDepObjs()
+        public List<AssetGroupObj> GetDepObjs()
         {
             return _dep_objs;
         }
@@ -118,14 +69,41 @@ namespace FH.AssetBundleBuilder.Ed
             return _dep_nodes;
         }
 
-        public void GetAllDepNodes(HashSet<BundleNode> nodes)
+        public void AddDepNode(BundleNode dep)
+        {
+            if (dep == this)
+                return;
+            _dep_nodes.Add(dep);
+            dep._reverse_dep_nodes.Add(this);
+        }
+
+        public void AddVirtualDepNode(BundleNode dep)
+        {
+            if (dep == this)
+                return;
+            _virtual_dep_nodes.Add(dep);
+            dep._virtual_reverse_dep_nodes.Add(this);
+        }
+
+        public void GetAllVirtualDepNodes(HashSet<BundleNode> out_nodes)
+        {
+            foreach (var p in _virtual_dep_nodes)
+            {
+                if (out_nodes.Contains(p))
+                    continue;
+                out_nodes.Add(p);
+                p.GetAllVirtualDepNodes(out_nodes);
+            }
+        }
+
+        public void GetAllDepNodes(HashSet<BundleNode> out_nodes)
         {
             foreach (var p in _dep_nodes)
             {
-                if (nodes.Contains(p))
+                if (out_nodes.Contains(p))
                     continue;
-                nodes.Add(p);
-                p.GetAllDepNodes(nodes);
+                out_nodes.Add(p);
+                p.GetAllDepNodes(out_nodes);
             }
         }
 
@@ -136,29 +114,84 @@ namespace FH.AssetBundleBuilder.Ed
             return _Name;
         }
 
-        public string GetNodeName(bool auto_gen_guid_name = true)
+        private static List<string> _temp_guid_list = new List<string>();
+
+        public string GetFinalNodeName()
         {
+            _SortAssets();
+
             if (null != _Name)
                 return _Name;
-
-            if (!auto_gen_guid_name)
-                return null;
 
             if (null != _NameWithGuid)
                 return _NameWithGuid;
 
+            {
+                _temp_guid_list.Clear();
+                if (_main_objs.Count > 0)
+                {
+                    foreach (var p in _main_objs)
+                    {
+                        foreach (var p2 in p.GetAssets())
+                        {
+                            _temp_guid_list.Add(p2.GUID);
+                        }
+                    }
+                }
+                else if (_dep_objs.Count > 0)
+                {
+                    foreach (var p in _dep_objs)
+                    {
+                        foreach (var p2 in p.GetAssets())
+                        {
+                            _temp_guid_list.Add(p2.GUID);
+                        }
+                    }
+                    _temp_guid_list.Sort();
+                    _NameWithGuid = _temp_guid_list[0];
+                }
 
-            _SortAssets();
-            //在 _main_objs 里面找到最小的 guid作为名字
-            if (_main_objs.Count > 0)
-            {
-                _NameWithGuid = "u_" + _main_objs[0].GUID.ToLower();
+                _temp_guid_list.Sort();
+                _NameWithGuid = "u_" + _temp_guid_list[0].ToLower();
+                return _NameWithGuid;
             }
-            else if (_dep_objs.Count > 0)
+        }
+
+        private void _SortAssets()
+        {
+            if (!_SortDirty)
+                return;
+
+            _main_objs.Sort(_CompareAssetGroups);
+            _dep_objs.Sort(_CompareAssetGroups);
+            _SortDirty = false;
+        }
+
+        private static int _CompareAssetGroups(AssetGroupObj a, AssetGroupObj b)
+        {
+            return System.StringComparer.Ordinal.Compare(_GetAssetGroupKey(a), _GetAssetGroupKey(b));
+        }
+
+        private static string _GetAssetGroupKey(AssetGroupObj group)
+        {
+            string key = null;
+            foreach (var asset in group.GetAssets())
             {
-                _NameWithGuid = "u_" + _dep_objs[0].GUID.ToLower();
+                if (key == null || System.StringComparer.Ordinal.Compare(asset.FilePath, key) < 0)
+                    key = asset.FilePath;
             }
-            return _NameWithGuid;
+            return key;
+        }
+
+        public string GetNodeName()
+        {
+            if (null != _Name)
+                return _Name;
+
+            if (_TempName != null)
+                return _TempName;
+            _TempName = $"u_{Id}";
+            return _TempName;
         }
 
 
@@ -198,49 +231,8 @@ namespace FH.AssetBundleBuilder.Ed
         }
 
 
-        private List<string> _GetAllFiles()
-        {
-            _SortAssets();
-            List<string> file_list = new List<string>(_main_objs.Count + _dep_objs.Count);
-            foreach (AssetObj a in _main_objs)
-            {
-                file_list.Add(a.FilePath);
-            }
 
-            foreach (AssetObj a in _dep_objs)
-            {
-                file_list.Add(a.FilePath);
-            }
-            return file_list;
-        }
-
-
-
-        public bool HasObject(AssetObj obj)
-        {
-            if (_main_objs.Contains(obj))
-                return true;
-            if (_dep_objs.Contains(obj))
-                return true;
-            return false;
-        }
-
-        private void _SortAssets()
-        {
-            if (!_SortDirty)
-                return;
-
-            _SortDirty = false;
-            _main_objs.Sort(_Compare);
-            _dep_objs.Sort(_Compare);
-        }
-
-        private static int _Compare(AssetObj a, AssetObj b)
-        {
-            return a.GUID.CompareTo(b.GUID);
-        }
-
-        public IEnumerator<AssetObj> GetEnumerator()
+        public IEnumerator<AssetGroupObj> GetEnumerator()
         {
             foreach (var a in _main_objs)
                 yield return a;
@@ -253,25 +245,38 @@ namespace FH.AssetBundleBuilder.Ed
             return GetEnumerator();
         }
 
-        /// <summary>
-        /// 找到所有 node1 依赖 node2 的文件列表，
-        /// key 是 node1 里面的文件
-        /// value 是 node2 里面的文件
-        /// 
-        /// 只处理main 和main之间的关系
-        /// </summary>        
-        public List<KeyValuePair<string, string>> FindDep(BundleNode node2)
+
+
+        public void MoveToMain(AssetGroupObj obj, AssetGroupObj.EAssignState state)
         {
-            List<KeyValuePair<string, string>> ret = new List<KeyValuePair<string, string>>();
-            foreach (var a in _main_objs)
+            if (_NameWithGuid != null)
             {
-                foreach (var b in a.GetDepObjs())
-                {
-                    if (node2._main_objs.Contains(b))
-                        ret.Add(new KeyValuePair<string, string>(a.FilePath, b.FilePath));
-                }
+                BuilderLog.Error("名字已经创建了，不能添加新节点了");
+                return;
             }
-            return ret;
+
+            if (obj.BundleNode != null && obj.BundleNode != this)
+            {
+                obj.BundleNode._main_objs.Remove(obj);
+                obj.BundleNode._dep_objs.Remove(obj);
+            }
+            obj.BundleNode = this;
+            obj.AssignState = state;
+            _main_objs.Add(obj);
+            _SortDirty = true;
+        }
+
+        public void MoveToDep(AssetGroupObj obj, AssetGroupObj.EAssignState state)
+        {
+            if (obj.BundleNode != null && obj.BundleNode != this)
+            {
+                obj.BundleNode._main_objs.Remove(obj);
+                obj.BundleNode._dep_objs.Remove(obj);
+            }
+            obj.BundleNode = this;
+            obj.AssignState = state;
+            _dep_objs.Add(obj);
+            _SortDirty = true;
         }
     }
 }

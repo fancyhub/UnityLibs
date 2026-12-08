@@ -15,24 +15,24 @@ namespace FH.AssetBundleBuilder.Ed
     /// <summary>
     /// 通过配置来确定asset所在的报名
     /// </summary>
-    public class BundleRuler_AssetsInputConfig : BuilderBundleRuler, IBundleRuler
+    public class BundleRuler_Graph : BuilderBundleRuler, IBundleRuler
     {
-        public AssetsInputConfig Config;
+        public EBuildPipelineMask Pipeline = EBuildPipelineMask.Simulate;
+
 
         public override IBundleRuler GetBundleRuler(ABBuildContext context)
         {
-            if (Config == null)
+            if (!context.IsSuit(Pipeline))
                 return null;
-            Config.BuildCache(context.StartTime);
             return this;
         }
 
         public string GetBundleName(ABBuildContext context, string asset_path, EAssetObjType asset_type, bool need_export)
         {
-            if (Config == null)
+            var asset = context.AssetGraphInput.FindAsset(asset_path);
+            if (asset == null)
                 return null;
-
-            return Config.GetBundleName(asset_path);
+            return asset.BundleName;
         }
     }
 }

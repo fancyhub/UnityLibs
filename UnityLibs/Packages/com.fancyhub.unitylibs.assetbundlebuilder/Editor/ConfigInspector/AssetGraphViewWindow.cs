@@ -29,6 +29,7 @@ namespace FH.AssetBundleBuilder.Ed
         }
 
         private AssetGraph _graph;
+        private AssetGraphIndex _index;
         private string _graphPath;
         private string _loadError;
         private ViewType _view;
@@ -131,10 +132,11 @@ namespace FH.AssetBundleBuilder.Ed
                     throw new InvalidDataException("graph.json is empty or has an invalid format.");
                 _graphPath = path;
                 _graph = graph;
+                _index = new AssetGraphIndex(graph);
                 _loadError = null;
-                _bundleView.SetGraph(_graph);
-                _loadView.SetGraph(_graph);
-                _reverseView.SetGraph(_graph);
+                _bundleView.SetGraph(_graph, _index);
+                _loadView.SetGraph(_graph, _index);
+                _reverseView.SetGraph(_graph, _index);
                 EditorPrefs.SetString(CGraphPathKey, path);
             }
             catch (Exception e)
@@ -150,13 +152,15 @@ namespace FH.AssetBundleBuilder.Ed
     internal sealed class AssetGraphBundleView
     {
         private readonly AssetBundleTableView _tableView = new AssetBundleTableView();
+        private AssetGraphIndex _index;
         private string _assetFilter = string.Empty;
         private string _bundleFilter = string.Empty;
         private string _tagFilter = string.Empty;
 
-        public void SetGraph(AssetGraph graph)
+        public void SetGraph(AssetGraph graph, AssetGraphIndex index)
         {
-            _tableView.SetData(graph);
+            _index = index;
+            _tableView.SetData(graph, index);
         }
 
         public void OnGUI(AssetGraph graph, float windowHeight)
@@ -172,7 +176,7 @@ namespace FH.AssetBundleBuilder.Ed
             _tableView.AssetFilter = _assetFilter;
             _tableView.BundleFilter = _bundleFilter;
             _tableView.TagFilter = _tagFilter;
-            _tableView.Reload();
+            _tableView.ReloadIfNeeded();
             Rect rect = GUILayoutUtility.GetRect(0, Mathf.Max(280, windowHeight - 105), GUILayout.ExpandWidth(true));
             _tableView.OnGUI(rect);
         }
@@ -196,6 +200,7 @@ namespace FH.AssetBundleBuilder.Ed
         private readonly AssetBundlePathListView _rootsView = new AssetBundlePathListView("Load Roots");
         private readonly AssetBundlePathListView _dependenciesView = new AssetBundlePathListView("All Dependencies (Including Self)");
         private AssetGraph _graph;
+        private AssetGraphIndex _index;
 
         public AssetGraphLoadSimulationView(Action repaint)
         {
@@ -204,9 +209,10 @@ namespace FH.AssetBundleBuilder.Ed
             _rootsView.DoubleClickedCallback = RemoveRoot;
         }
 
-        public void SetGraph(AssetGraph graph)
+        public void SetGraph(AssetGraph graph, AssetGraphIndex index)
         {
             _graph = graph;
+            _index = index;
             _roots.Clear();
             _candidatesView.Items = graph.Assets.Where(a => a.Export).Select(a => a.Path).OrderBy(p => p, StringComparer.OrdinalIgnoreCase).ToList();
             _rootsView.Items = new List<AssetBundlePathItem>();
@@ -258,7 +264,7 @@ namespace FH.AssetBundleBuilder.Ed
             HashSet<int> result = new HashSet<int>();
             foreach (string path in _roots)
             {
-                AssetGraph.Asset asset = _graph.Assets.FirstOrDefault(a => string.Equals(a.Path, path, StringComparison.OrdinalIgnoreCase));
+                AssetGraph.Asset asset = _graph.FindAsset(path);
                 AddDependencies(asset, result);
             }
             return result.Select(i => _graph.Assets[i].Path).OrderBy(p => p, StringComparer.OrdinalIgnoreCase);
@@ -327,13 +333,9 @@ namespace FH.AssetBundleBuilder.Ed
 
         private string GetBundleNames(string path)
         {
-            AssetGraph.Asset asset = _graph.Assets.FirstOrDefault(a => string.Equals(a.Path, path, StringComparison.OrdinalIgnoreCase));
-            if (asset == null)
-                return string.Empty;
-            return string.Join(", ", _graph.Bundles
-                .Where(bundle => bundle.Assets != null && bundle.Assets.Contains(asset.Index))
-                .Select(bundle => bundle.Name)
-                .ToArray());
+            var asset = _graph.FindAsset(path);
+            if (asset == null) return string.Empty;
+            return _index.GetBundleNames(asset.Index);
         }
     }
 
@@ -344,6 +346,7 @@ namespace FH.AssetBundleBuilder.Ed
         private readonly AssetBundlePathListView _directView = new AssetBundlePathListView("Direct Dependents");
         private readonly AssetBundlePathListView _recursiveView = new AssetBundlePathListView("Recursive Dependents");
         private AssetGraph _graph;
+        private AssetGraphIndex _index;
         private string _selectedPath;
 
         public AssetGraphReverseDependencyView(Action repaint)
@@ -352,9 +355,10 @@ namespace FH.AssetBundleBuilder.Ed
             _assetsView.SelectionChangedCallback = path => { _selectedPath = path; _repaint(); };
         }
 
-        public void SetGraph(AssetGraph graph)
+        public void SetGraph(AssetGraph graph, AssetGraphIndex index)
         {
             _graph = graph;
+            _index = index;
             _selectedPath = null;
             _assetsView.Items = graph.Assets.Select(a => a.Path).OrderBy(p => p, StringComparer.OrdinalIgnoreCase).ToList();
             _directView.Items = new List<AssetBundlePathItem>();
@@ -381,21 +385,22 @@ namespace FH.AssetBundleBuilder.Ed
 
         private IEnumerable<string> GetReverseDependencies(bool recursive)
         {
-            AssetGraph.Asset target = _graph.Assets.FirstOrDefault(a => string.Equals(a.Path, _selectedPath, StringComparison.OrdinalIgnoreCase));
-            if (target == null)
-                return new string[0];
+            var target = _graph.FindAsset(_selectedPath);
+            if (target == null) return new string[0];
+
             HashSet<int> result = new HashSet<int>();
             Queue<int> queue = new Queue<int>();
             queue.Enqueue(target.Index);
+
             while (queue.Count > 0)
             {
                 int current = queue.Dequeue();
-                foreach (AssetGraph.Asset candidate in _graph.Assets)
+                var dependents = _index.GetReverseDependents(current);
+                if (dependents == null) continue;
+                foreach (int depIdx in dependents)
                 {
-                    if (candidate.Deps == null || !candidate.Deps.Contains(current) || !result.Add(candidate.Index))
-                        continue;
-                    if (recursive)
-                        queue.Enqueue(candidate.Index);
+                    if (!result.Add(depIdx)) continue;
+                    if (recursive) queue.Enqueue(depIdx);
                 }
             }
             return result.Select(i => _graph.Assets[i].Path).OrderBy(p => p, StringComparer.OrdinalIgnoreCase);
@@ -412,13 +417,9 @@ namespace FH.AssetBundleBuilder.Ed
 
         private string GetBundleNames(string path)
         {
-            AssetGraph.Asset asset = _graph.Assets.FirstOrDefault(a => string.Equals(a.Path, path, StringComparison.OrdinalIgnoreCase));
-            if (asset == null)
-                return string.Empty;
-            return string.Join(", ", _graph.Bundles
-                .Where(bundle => bundle.Assets != null && bundle.Assets.Contains(asset.Index))
-                .Select(bundle => bundle.Name)
-                .ToArray());
+            var asset = _graph.FindAsset(path);
+            if (asset == null) return string.Empty;
+            return _index.GetBundleNames(asset.Index);
         }
 
         private void ExportCsv()
@@ -461,6 +462,85 @@ namespace FH.AssetBundleBuilder.Ed
         }
     }
 
+    // 预建索引，避免每帧 O(N²) 查询
+    internal sealed class AssetGraphIndex
+    {
+        // asset index → bundles that contain it
+        public readonly Dictionary<int, List<AssetGraph.Bundle>> BundlesByAsset = new Dictionary<int, List<AssetGraph.Bundle>>();
+        // asset index → pre-computed bundle name string
+        public readonly Dictionary<int, string> BundleNamesByAsset = new Dictionary<int, string>();
+        // asset index → pre-computed tag string
+        public readonly Dictionary<int, string> TagsByAsset = new Dictionary<int, string>();
+        // reverse dep: asset index → list of asset indices that depend on it
+        public readonly Dictionary<int, List<int>> ReverseDeps = new Dictionary<int, List<int>>();
+
+        public AssetGraphIndex(AssetGraph graph)
+        {
+            // 1. asset → bundles
+            foreach (var bundle in graph.Bundles)
+            {
+                if (bundle.Assets == null) continue;
+                foreach (int ai in bundle.Assets)
+                {
+                    if (!BundlesByAsset.TryGetValue(ai, out var list))
+                        BundlesByAsset[ai] = list = new List<AssetGraph.Bundle>();
+                    list.Add(bundle);
+                }
+            }
+
+            // 2. pre-compute display strings & reverse deps
+            foreach (var asset in graph.Assets)
+            {
+                // bundle names
+                if (BundlesByAsset.TryGetValue(asset.Index, out var bundles))
+                {
+                    var names = new string[bundles.Count];
+                    for (int i = 0; i < bundles.Count; i++) names[i] = bundles[i].Name;
+                    BundleNamesByAsset[asset.Index] = string.Join(", ", names);
+
+                    var tags = new HashSet<string>();
+                    foreach (var b in bundles)
+                        if (b.Tags != null) foreach (var t in b.Tags) tags.Add(t);
+                    TagsByAsset[asset.Index] = string.Join(", ", tags);
+                }
+                else
+                {
+                    BundleNamesByAsset[asset.Index] = string.Empty;
+                    TagsByAsset[asset.Index] = string.Empty;
+                }
+
+                // reverse deps
+                if (asset.Deps != null)
+                {
+                    foreach (int depIdx in asset.Deps)
+                    {
+                        if (!ReverseDeps.TryGetValue(depIdx, out var revList))
+                            ReverseDeps[depIdx] = revList = new List<int>();
+                        revList.Add(asset.Index);
+                    }
+                }
+            }
+        }
+
+        public string GetBundleNames(int assetIndex)
+        {
+            BundleNamesByAsset.TryGetValue(assetIndex, out var s);
+            return s ?? string.Empty;
+        }
+
+        public string GetTags(int assetIndex)
+        {
+            TagsByAsset.TryGetValue(assetIndex, out var s);
+            return s ?? string.Empty;
+        }
+
+        public List<int> GetReverseDependents(int assetIndex)
+        {
+            ReverseDeps.TryGetValue(assetIndex, out var list);
+            return list;
+        }
+    }
+
     internal sealed class AssetBundleTableView : TreeView
     {
         private sealed class Row : TreeViewItem
@@ -472,6 +552,8 @@ namespace FH.AssetBundleBuilder.Ed
 
         private readonly List<Row> _rows = new List<Row>();
         private AssetGraph _graph;
+        private AssetGraphIndex _index;
+        private string _lastFilter;
         public string AssetFilter;
         public string BundleFilter;
         public string TagFilter;
@@ -495,18 +577,29 @@ namespace FH.AssetBundleBuilder.Ed
             base.OnGUI(rect);
         }
 
-        public void SetData(AssetGraph graph)
+        public void SetData(AssetGraph graph, AssetGraphIndex index)
         {
             _graph = graph;
+            _index = index;
             _rows.Clear();
             foreach (AssetGraph.Asset asset in graph.Assets)
             {
-                List<AssetGraph.Bundle> bundles = graph.Bundles.Where(b => b.Assets != null && b.Assets.Contains(asset.Index)).ToList();
-                _rows.Add(new Row { id = _rows.Count, depth = 0, Path = asset.Path,
-                    Bundles = string.Join(", ", bundles.Select(b => b.Name).ToArray()),
-                    Tags = string.Join(", ", bundles.SelectMany(b => b.Tags ?? new string[0]).Distinct().ToArray()) });
+                _rows.Add(new Row
+                {
+                    id = _rows.Count, depth = 0,
+                    Path = asset.Path,
+                    Bundles = index.GetBundleNames(asset.Index),
+                    Tags = index.GetTags(asset.Index),
+                });
             }
+            _lastFilter = null;
             Reload();
+        }
+
+        public void ReloadIfNeeded()
+        {
+            string cur = (AssetFilter ?? "") + "|" + (BundleFilter ?? "") + "|" + (TagFilter ?? "");
+            if (cur != _lastFilter) { _lastFilter = cur; Reload(); }
         }
 
         public List<string[]> GetFilteredRows(string assetFilter, string bundleFilter, string tagFilter)

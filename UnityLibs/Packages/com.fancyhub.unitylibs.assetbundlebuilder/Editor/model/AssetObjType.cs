@@ -82,6 +82,11 @@ namespace FH.AssetBundleBuilder.Ed
         anim_controller,
 
         /// <summary>
+        /// RuntimeAnimatorController, *.overrideController
+        /// </summary>
+        anim_overridecontroller,
+
+        /// <summary>
         /// 目前只在编辑器模式下使用
         /// 因为不能loadAsset的类型为 scene
         /// </summary>
@@ -111,11 +116,13 @@ namespace FH.AssetBundleBuilder.Ed
 
             {".asset", EAssetObjType.script_obj },
             {".playable", EAssetObjType.script_obj },
+            {".signal" , EAssetObjType.script_obj }, //Timeline, SignalAsset
 
             {".unity", EAssetObjType.scene },
 
             {".anim", EAssetObjType.animation },
             {".controller", EAssetObjType.anim_controller },
+            {".overridecontroller", EAssetObjType.anim_overridecontroller },
 
             {".ogg", EAssetObjType.audio },
             {".mp3", EAssetObjType.audio },
@@ -135,6 +142,7 @@ namespace FH.AssetBundleBuilder.Ed
             {".png", EAssetObjType.texture },
             {".tga", EAssetObjType.texture },
             {".jpg", EAssetObjType.texture },
+            {".jpeg", EAssetObjType.texture },
             {".tif", EAssetObjType.texture },
             {".exr", EAssetObjType.texture },
             {".hdr", EAssetObjType.texture },
@@ -148,6 +156,7 @@ namespace FH.AssetBundleBuilder.Ed
             {".xml", EAssetObjType.text },
             {".bytes", EAssetObjType.text },
             {".json", EAssetObjType.text },
+            {".csv", EAssetObjType.text },
 
             {".ttf", EAssetObjType.font },
             {".otf", EAssetObjType.font },
@@ -168,7 +177,7 @@ namespace FH.AssetBundleBuilder.Ed
             file_ext = file_ext.ToLower();
 
             bool succ = _dict.TryGetValue(file_ext, out EAssetObjType ret);
-            if (succ) 
+            if (succ)
                 return ret;
             return EAssetObjType.none;
         }

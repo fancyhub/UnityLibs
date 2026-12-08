@@ -12,35 +12,29 @@ using UnityEngine;
 namespace FH.AssetBundleBuilder.Ed
 {
     /// <summary>
-    /// fake
+    /// graph
     /// </summary>
     public class AssetCollector_Graph : BuilderAssetCollector, IAssetCollector
     {
-        public EBuildPipelineMask BuildPipeline = EBuildPipelineMask.Fake;
-
-        public string GraphPath = "";
-        private List<(string path, string address)> _asset_list;
-        
-        public List<(string path, string address)> GetAllAssets(ABBuildContext context)
-        {
-            return _asset_list;
-        }
-
+        public EBuildPipelineMask Pipeline = EBuildPipelineMask.Simulate;
+        private AssetGraph _graph;
         public override IAssetCollector GetAssetCollector(ABBuildContext context)
         {
-            if (!context.IsSuit(BuildPipeline))
+            if (!context.IsSuit(Pipeline))
                 return null;
+            return this;
+        }
 
-            var file_path = GraphPath.Replace("{Target}", context.Target.Ext2DirName());
-
-            var graph = AssetGraph.LoadFromFile(file_path);
-            _asset_list = new List<(string path, string address)>(graph.Assets.Count);
-            foreach (var asset in graph.Assets)
+        public List<(string path, string address)> GetAllAssets(ABBuildContext context)
+        {
+            List<(string path, string address)> ret = new List<(string path, string address)>();
+            foreach (var asset in context.AssetGraphInput.Assets)
             {
                 if (asset.Export)
-                    _asset_list.Add((asset.Path, asset.Address));
+                    ret.Add((asset.Path, asset.Address));
             }
-            return this;
+
+            return ret;
         }
     }
 }

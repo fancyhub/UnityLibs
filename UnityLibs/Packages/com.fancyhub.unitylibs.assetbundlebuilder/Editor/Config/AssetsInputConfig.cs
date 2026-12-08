@@ -13,9 +13,10 @@ using UnityEngine;
 
 namespace FH.AssetBundleBuilder.Ed
 {
+
     [CreateAssetMenu(fileName = "AssetsInputConfig", menuName = "fancyhub/AssetsInputConfig")]
     [Serializable]
-    public sealed class AssetsInputConfig : ScriptableObject
+    public sealed class AssetsInputConfig : AssetInput
     {
         public enum EAddressMode
         {
@@ -23,7 +24,6 @@ namespace FH.AssetBundleBuilder.Ed
             FullPath,
             FileNameWithoutExt,
         }
-
 
         [Serializable]
         public sealed class Item
@@ -49,57 +49,9 @@ namespace FH.AssetBundleBuilder.Ed
 
         public List<Item> Items = new List<Item>();
 
-        private sealed class InnerItem
+        protected override List<CacheItem> BuildCache()
         {
-            public string Path;
-            public string AddressName;
-            public string BundleName;
-            public string[] Tags;
-        }
-
-        private Dictionary<string, InnerItem> _Dict = new Dictionary<string, InnerItem>();
-        private DateTime _CacheTime;
-
-
-        public List<(string path, string address)> GetResCollection()
-        {
-            List<(string path, string address)> ret = new List<(string path, string address)>(_Dict.Count);
-            foreach (var p in _Dict)
-            {
-                ret.Add((p.Value.Path, p.Value.AddressName));
-            }
-
-            return ret;
-        }
-
-        public string GetBundleName(string asset_path)
-        {
-            _Dict.TryGetValue(asset_path, out var item);
-            if (item == null)
-                return null;
-
-            return item.BundleName;
-        }
-
-        public void GetTags(string asset_path, HashSet<string> tags)
-        {
-            _Dict.TryGetValue(asset_path, out var item);
-            if (item == null || item.Tags.Length == 0)
-                return;
-            foreach (var p in item.Tags)
-            {
-
-                tags.Add(p);
-            }
-        }
-
-        public void BuildCache(DateTime time)
-        {
-            if (_CacheTime == time)
-                return;
-
-            _Dict.Clear();
-
+            List<CacheItem> ret = new();
             foreach (var p in Items)
             {
                 if (string.IsNullOrEmpty(p.Asset.Path))
@@ -109,13 +61,13 @@ namespace FH.AssetBundleBuilder.Ed
 
                 if (System.IO.File.Exists(p.Asset.Path))
                 {
-                    _Dict[p.Asset.Path] = new InnerItem()
+                    ret.Add(new CacheItem()
                     {
                         Path = p.Asset.Path,
                         AddressName = _GetAddressName(p.Asset.Path, p.AddressMode),
                         Tags = tags,
                         BundleName = p.BundleName,
-                    };
+                    });
                 }
                 else if (System.IO.Directory.Exists(p.Asset.Path))
                 {
@@ -125,22 +77,20 @@ namespace FH.AssetBundleBuilder.Ed
                             continue;
 
                         string path = file.Replace('\\', '/');
-                        _Dict[path] = new InnerItem()
+                        ret.Add(new CacheItem()
                         {
                             Path = path,
                             AddressName = _GetAddressName(path, p.AddressMode),
                             Tags = tags,
                             BundleName = p.BundleName,
-                        };
+                        });
                     }
                 }
                 else
                     continue;
             }
-
-            _CacheTime = time;
+            return ret;
         }
-
 
         private static string _GetAddressName(string path, EAddressMode mode)
         {
@@ -150,12 +100,12 @@ namespace FH.AssetBundleBuilder.Ed
                     return System.IO.Path.GetFileNameWithoutExtension(path);
                 case EAddressMode.None:
                     return null;
-                case EAddressMode.FullPath: 
+                case EAddressMode.FullPath:
                     return null; //就说明不覆盖, unity会使用全路径的
                 default:
                     return null;
             }
         }
-                
+
     }
 }

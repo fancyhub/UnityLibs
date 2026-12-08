@@ -11,7 +11,7 @@ using UnityEngine;
 using UnityEditor;
 
 namespace FH.Ed
-{  
+{
     public static class GUIDrawerUtil
     {
         public static void DrawHorizontalGUILine(int height = 1)
@@ -30,7 +30,7 @@ namespace FH.Ed
 
         public static void DrawAssetScriptField(UnityEngine.ScriptableObject target)
         {
-            var script = MonoScript.FromScriptableObject(target );
+            var script = MonoScript.FromScriptableObject(target);
 
             using (new EditorGUI.DisabledScope(true))
             {
@@ -81,7 +81,7 @@ namespace FH.Ed
                     name = _Target.GetType().Name;
                 else
                     name = _FuncNameGetter(_Target);
-                
+
                 _Show = EditorGUILayout.BeginFoldoutHeaderGroup(_Show, name, EditorStyles.foldout, _OnFeatureActionShow);
                 EditorGUILayout.EndFoldoutHeaderGroup();
 
@@ -142,7 +142,7 @@ namespace FH.Ed
             }
         }
 
-        public InnerSOListDrawer(ref List<T> list, string path, string button_name,Func<T,string> func_name_getter)
+        public InnerSOListDrawer(ref List<T> list, string path, string button_name, Func<T, string> func_name_getter)
         {
             _ButtonName = button_name;
             if (list == null)
@@ -183,14 +183,17 @@ namespace FH.Ed
                 {
                     if (_EditorDict.ContainsKey(p.GetInstanceID()))
                         continue;
-                    _EditorDict.Add(p.GetInstanceID(), new InnerEditor(_List, p, _Path,_FuncNameGetter));
+                    _EditorDict.Add(p.GetInstanceID(), new InnerEditor(_List, p, _Path, _FuncNameGetter));
                 }
             }
 
 
             //4. 渲染
-            EditorGUILayout.TextField(title, EditorStyles.linkLabel);
-            GUIDrawerUtil.DrawHorizontalGUILine();
+            if (title != null)
+            {
+                EditorGUILayout.TextField(title, EditorStyles.linkLabel);
+                GUIDrawerUtil.DrawHorizontalGUILine();
+            }
             EditorGUI.indentLevel++;
             foreach (var p in _List)
             {
@@ -206,7 +209,7 @@ namespace FH.Ed
             }
         }
 
-      
+
 
         private GenericMenu _GenericMenu;
         private GenericMenu _GetGenericMenu()
