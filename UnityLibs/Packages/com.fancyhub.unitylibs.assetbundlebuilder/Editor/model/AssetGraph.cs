@@ -106,16 +106,16 @@ namespace FH.AssetBundleBuilder.Ed
             }
         }
 
-        internal static AssetGraph CreateFromBundleNodeMap(AssetFileMap asset_map, BundleNodeMap bundle_map)
+        internal static AssetGraph CreateFromBundleNodeMap(AssetFileMap asset_file_map, BundleNodeMap bundle_map)
         {
-            var assets_set = asset_map.GetAllFiles();
-            List<Asset> assets_list = new List<Asset>(assets_set.Count);
-            Dictionary<string, Asset> asset_dict = new Dictionary<string, Asset>(assets_set.Count);
+            var asset_files = asset_file_map.GetAllFiles();
+            List<Asset> assets_list = new List<Asset>(asset_files.Count);
+            Dictionary<string, Asset> asset_dict = new Dictionary<string, Asset>(asset_files.Count);
 
             //1. 建立Asset索引
             {
 
-                foreach (var p in assets_set)
+                foreach (var p in asset_files)
                 {
                     var asset = new Asset()
                     {
@@ -142,7 +142,7 @@ namespace FH.AssetBundleBuilder.Ed
             {
                 List<int> temp_deps = new List<int>();
 
-                foreach (var p in assets_set)
+                foreach (var p in asset_files)
                 {
                     temp_deps.Clear();
                     foreach (var p2 in p.Value.GetDirectDepFiles())

@@ -29,8 +29,8 @@ namespace FH.AssetBundleBuilder.Ed
     public enum EBundleGroupPolicy
     {
         Strict,//严格
-        IgnoreCycleGroupRequest, //忽略把asset 放到某个指定bundle的操作
-        AutoBreakGroup, //自动断开依赖
+        IgnoreCycleGroupRequest, //忽略把asset 放到某个指定bundle的操作, bundle之间无循环依赖
+        AutoBreakGroup, //自动断开Asset之间的依赖,假装在生成过程中让bundle之间无循环依赖, 但是最终结果会产生bundle之间的循环依赖
     }
 
     public enum EBundleSplitPolicy

@@ -27,7 +27,7 @@ namespace FH.Ed.ResManagement
         {
             if (ABBuilderConfig == null)
                 return null;
-            var result = FH.AssetBundleBuilder.Ed.Builder.Build(ABBuilderConfig, context.BuildTarget);
+            var result = FH.AssetBundleBuilder.Ed.BuilderMain.Build(ABBuilderConfig, context.BuildTarget);
 
             string input_dir = ABBuilderConfig.GetOutputDir(context.BuildTarget);
 

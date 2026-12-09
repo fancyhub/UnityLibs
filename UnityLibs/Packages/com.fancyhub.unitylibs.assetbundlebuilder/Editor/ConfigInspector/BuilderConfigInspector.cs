@@ -31,13 +31,13 @@ namespace FH.AssetBundleBuilder.Ed
                 if (UnityEngine.GUILayout.Button("Build Normal"))
                 {
                     AssetBundleBuilderConfig configTarget = target as AssetBundleBuilderConfig;
-                    Builder.Build(configTarget, EditorUserBuildSettings.activeBuildTarget, EBuildPipeline.Normal);
+                    BuilderMain.Build(configTarget, EditorUserBuildSettings.activeBuildTarget, EBuildPipeline.Normal);
                 }
 
                 if (UnityEngine.GUILayout.Button("Build Simulate"))
                 {
                     AssetBundleBuilderConfig configTarget = target as AssetBundleBuilderConfig;
-                    Builder.Build(configTarget, EditorUserBuildSettings.activeBuildTarget, EBuildPipeline.Simulate);
+                    BuilderMain.Build(configTarget, EditorUserBuildSettings.activeBuildTarget, EBuildPipeline.Simulate);
                 }                
             }
             UnityEngine.GUILayout.EndHorizontal();

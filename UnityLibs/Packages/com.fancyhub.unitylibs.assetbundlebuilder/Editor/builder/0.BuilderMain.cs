@@ -13,7 +13,7 @@ using UnityEditor;
 
 namespace FH.AssetBundleBuilder.Ed
 {
-    public static partial class Builder
+    public static partial class BuilderMain
     {
         [MenuItem("Tools/FancyHub/Res/AssetBundle/Build")]
         public static void Build()
@@ -101,16 +101,16 @@ namespace FH.AssetBundleBuilder.Ed
             }
 
             //5. 创建asset group obj 
-            AssetObjMap assetGroupMap = null;
+            AssetObjMap assetObjMap = null;
             using (new BuilderTimer("Create Asset Group Map", cur_step++, total_steps))
             {
-                assetGroupMap = AssetObjMap.Create(assetFileMap);
-                assetGroupMap.CalcAssetDepth();
+                assetObjMap = AssetObjMap.Create(assetFileMap);
+                assetObjMap.CalcAssetDepth();
             }
 
 
             //6. 分组
-            BundleNodeMap bundleMap = new BundleNodeMap(assetGroupMap);
+            BundleNodeMap bundleMap = new BundleNodeMap(assetObjMap);
             using (new BuilderTimer("Group Bundles", cur_step++, total_steps))
             {
                 try
@@ -121,9 +121,9 @@ namespace FH.AssetBundleBuilder.Ed
                 }
                 catch (Exception ex)
                 {
-                    BuilderLog.Error(ex);
-                    //AssetGraph graph = AssetGraph.CreateFromBundleNodeMap(assetMap, bundleMap);
-                    //graph.SaveToDir(context.OutputDir, "graph_failed.json");
+                    //BuilderLog.Error(ex);
+                    AssetGraph graph = AssetGraph.CreateFromBundleNodeMap(assetFileMap, bundleMap);
+                    graph.SaveToDir(context.OutputDir, "graph_failed.json");
                     throw ex;
                 }
             }
