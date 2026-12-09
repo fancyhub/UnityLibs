@@ -38,7 +38,7 @@ RenderSettings:
   m_ReflectionIntensity: 1
   m_CustomReflection: {fileID: 0}
   m_Sun: {fileID: 0}
-  m_IndirectSpecularColor: {r: 0.37311953, g: 0.38074014, b: 0.3587274, a: 1}
+  m_IndirectSpecularColor: {r: 0.12731749, g: 0.13414757, b: 0.1210787, a: 1}
   m_UseRadianceAmbientProbe: 0
 --- !u!157 &3
 LightmapSettings:
@@ -123,6 +123,63 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
+--- !u!1001 &1070567938
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 5467476799186586056, guid: bbac750df311dbf458cc9e775316b0cf, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 354.01096
+      objectReference: {fileID: 0}
+    - target: {fileID: 5467476799186586056, guid: bbac750df311dbf458cc9e775316b0cf, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 290.25156
+      objectReference: {fileID: 0}
+    - target: {fileID: 5467476799186586056, guid: bbac750df311dbf458cc9e775316b0cf, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: -2.9065523
+      objectReference: {fileID: 0}
+    - target: {fileID: 5467476799186586056, guid: bbac750df311dbf458cc9e775316b0cf, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 5467476799186586056, guid: bbac750df311dbf458cc9e775316b0cf, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5467476799186586056, guid: bbac750df311dbf458cc9e775316b0cf, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5467476799186586056, guid: bbac750df311dbf458cc9e775316b0cf, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5467476799186586056, guid: bbac750df311dbf458cc9e775316b0cf, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5467476799186586056, guid: bbac750df311dbf458cc9e775316b0cf, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5467476799186586056, guid: bbac750df311dbf458cc9e775316b0cf, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 9172518921972500991, guid: bbac750df311dbf458cc9e775316b0cf, type: 3}
+      propertyPath: m_Name
+      value: PackageB_Main_DepPackageASub
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: bbac750df311dbf458cc9e775316b0cf, type: 3}
 --- !u!1 &1142881986
 GameObject:
   m_ObjectHideFlags: 0
@@ -233,3 +290,4 @@ SceneRoots:
   m_ObjectHideFlags: 0
   m_Roots:
   - {fileID: 1142881990}
+  - {fileID: 1070567938}

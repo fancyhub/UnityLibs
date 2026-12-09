@@ -133,7 +133,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f74e6240d98962e43ab7dff39234b46f, type: 3}
   m_Name: AssetDependency_Unity
   m_EditorClassIdentifier: 
-  BuildPipeline: 5
+  BuildPipeline: 3
   IgnoreAssetPathList: []
   IngoreExtList:
   - .dll
@@ -173,10 +173,10 @@ MonoBehaviour:
   AssetCollector:
   - {fileID: 2025067351490501056}
   - {fileID: 8874996120352380956}
-  - {fileID: 6968040074409223336}
   AssetDependency:
   - {fileID: -378453670168858969}
-  - {fileID: 2444237901325711262}
+  BundleGroupPolicy: 2
+  BundleSplitPolicy: 0
   BundleRulers:
   - {fileID: 343812129609068264}
   - {fileID: 6651914230963233030}
@@ -231,7 +231,6 @@ MonoBehaviour:
         WriteLinkXML: 0
   PreBuild:
   - {fileID: -7376883222277061226}
-  - {fileID: 8404584807897614919}
   - {fileID: -8942801126092589279}
   - {fileID: -5515288773380149099}
   PostBuild:
@@ -274,21 +273,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   Enable: 1
   Config: {fileID: 11400000, guid: 5fafba931ae9d5d4a98a3e3b776e2834, type: 2}
-  BuildPipeline: 5
---- !u!114 &2444237901325711262
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 2bc42b6e097e5bf4480b9dcf8800fae1, type: 3}
-  m_Name: AssetDependency_Fake
-  m_EditorClassIdentifier: 
-  BuildPipeline: 2
-  GraphPath: ProjTemp/Build/Output/{Target}/graph.json
+  BuildPipeline: -1
 --- !u!114 &4093512310837149485
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -320,21 +305,6 @@ MonoBehaviour:
   RulerName: shader
   BundleName: shader
   IncludeShaderVariantCollection: 1
---- !u!114 &6968040074409223336
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: b1c517bfcf3f9384689f86309bf6214c, type: 3}
-  m_Name: AssetCollector_Fake
-  m_EditorClassIdentifier: 
-  Enable: 1
-  BuildPipeline: 2
-  GraphPath: ProjTemp/Build/Output/{Target}/graph.json
 --- !u!114 &7091622530271296509
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -351,21 +321,6 @@ MonoBehaviour:
   Enable: 0
   Tags: 
   PatternList: []
---- !u!114 &8404584807897614919
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: affdca55e6dffdc40878253fe89c0f62, type: 3}
-  m_Name: PreBuild_AssetsInputConfig
-  m_EditorClassIdentifier: 
-  Enable: 0
-  BuildPipeline: 1
-  Config: {fileID: 11400000, guid: 5fafba931ae9d5d4a98a3e3b776e2834, type: 2}
 --- !u!114 &8874996120352380956
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -379,7 +334,7 @@ MonoBehaviour:
   m_Name: AssetCollector_Folder
   m_EditorClassIdentifier: 
   Enable: 0
-  BuildPipeline: 1
+  BuildPipeline: -1
   Folders:
   - Folder:
       Path: Assets/Res

@@ -50,32 +50,44 @@ MonoBehaviour:
     BundleName: texture
     Tags: base
   - Asset:
-      Path: Assets/Res/TestAB/TestCycle
-    SearchPattern: '*.*'
-    AddressMode: 0
-    BundleName: ui_prefab2
-    Tags: ui2
-  - Asset:
-      Path: Assets/Scenes/a.unity
-    SearchPattern: '*.*'
-    AddressMode: 0
-    BundleName: scene_a
-    Tags: scene_a
-  - Asset:
-      Path: Assets/Scenes/b.unity
-    SearchPattern: '*.*'
-    AddressMode: 0
-    BundleName: scene_b
-    Tags: scene_b
-  - Asset:
       Path: Assets/Scenes/3DDemoScene.unity
     SearchPattern: '*.*'
     AddressMode: 0
     BundleName: scene_3d
     Tags: scene_3d
   - Asset:
-      Path: Assets/Res/TestAB/TestCharAB.prefab
+      Path: Assets/Scenes/SceneA.unity
     SearchPattern: '*.*'
     AddressMode: 0
-    BundleName: test_char
-    Tags: xx
+    BundleName: test_scene_a
+    Tags: scene
+  - Asset:
+      Path: Assets/Scenes/SceneB.unity
+    SearchPattern: '*.*'
+    AddressMode: 0
+    BundleName: test_scene_b
+    Tags: scene
+  - Asset:
+      Path: Assets/Res/TestAB/TestCycle
+    SearchPattern: '*.*'
+    AddressMode: 0
+    BundleName: test_file_cycle
+    Tags: test
+  - Asset:
+      Path: Assets/Res/TestAB/TestSbpCustom.prefab
+    SearchPattern: '*.*'
+    AddressMode: 0
+    BundleName: test_sbp_custom
+    Tags: test
+  - Asset:
+      Path: Assets/Res/TestAB/TestBundleCycle/TestBundleCycle_PackageA
+    SearchPattern: '*.*'
+    AddressMode: 0
+    BundleName: test_bundle_cycle_a
+    Tags: test
+  - Asset:
+      Path: Assets/Res/TestAB/TestBundleCycle/TestBundleCycle_PackageB
+    SearchPattern: '*.*'
+    AddressMode: 0
+    BundleName: test_bundle_cycle_b
+    Tags: test

@@ -10,7 +10,7 @@ GameObject:
   m_Component:
   - component: {fileID: 5467476799186586056}
   m_Layer: 0
-  m_Name: y
+  m_Name: PackageB_Sub
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
