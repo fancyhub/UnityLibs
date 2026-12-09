@@ -11,7 +11,7 @@ using System.Collections.Generic;
 namespace FH.AssetBundleBuilder.Ed
 {
     //最终要给mapnode 对应一个asset_bundle
-    public partial class BundleNode : IEnumerable<AssetGroupObj>
+    internal partial class BundleNode : IEnumerable<AssetObj>
     {
         private static int S_NODE_ID_GEN = 0;
 
@@ -24,8 +24,8 @@ namespace FH.AssetBundleBuilder.Ed
 
         internal bool _IsSceneNode = false;
 
-        internal List<AssetGroupObj> _main_objs = new List<AssetGroupObj>();
-        internal List<AssetGroupObj> _dep_objs = new List<AssetGroupObj>();
+        internal List<AssetObj> _main_objs = new List<AssetObj>();
+        internal List<AssetObj> _dep_objs = new List<AssetObj>();
 
         internal HashSet<BundleNode> _dep_nodes = new HashSet<BundleNode>();
         internal HashSet<BundleNode> _reverse_dep_nodes = new HashSet<BundleNode>();
@@ -42,7 +42,7 @@ namespace FH.AssetBundleBuilder.Ed
         }
 
 
-        public List<AssetGroupObj> GetMainObjs()
+        public List<AssetObj> GetMainObjs()
         {
             return _main_objs;
         }
@@ -58,7 +58,7 @@ namespace FH.AssetBundleBuilder.Ed
         }
 
 
-        public List<AssetGroupObj> GetDepObjs()
+        public List<AssetObj> GetDepObjs()
         {
             return _dep_objs;
         }
@@ -132,7 +132,7 @@ namespace FH.AssetBundleBuilder.Ed
                 {
                     foreach (var p in _main_objs)
                     {
-                        foreach (var p2 in p.GetAssets())
+                        foreach (var p2 in p.GetFiles())
                         {
                             _temp_guid_list.Add(p2.GUID);
                         }
@@ -142,7 +142,7 @@ namespace FH.AssetBundleBuilder.Ed
                 {
                     foreach (var p in _dep_objs)
                     {
-                        foreach (var p2 in p.GetAssets())
+                        foreach (var p2 in p.GetFiles())
                         {
                             _temp_guid_list.Add(p2.GUID);
                         }
@@ -162,26 +162,11 @@ namespace FH.AssetBundleBuilder.Ed
             if (!_SortDirty)
                 return;
 
-            _main_objs.Sort(_CompareAssetGroups);
-            _dep_objs.Sort(_CompareAssetGroups);
+            _main_objs.Sort(AssetObj.Comparer);
+            _dep_objs.Sort(AssetObj.Comparer);
             _SortDirty = false;
         }
-
-        private static int _CompareAssetGroups(AssetGroupObj a, AssetGroupObj b)
-        {
-            return System.StringComparer.Ordinal.Compare(_GetAssetGroupKey(a), _GetAssetGroupKey(b));
-        }
-
-        private static string _GetAssetGroupKey(AssetGroupObj group)
-        {
-            string key = null;
-            foreach (var asset in group.GetAssets())
-            {
-                if (key == null || System.StringComparer.Ordinal.Compare(asset.FilePath, key) < 0)
-                    key = asset.FilePath;
-            }
-            return key;
-        }
+        
 
         public string GetNodeName()
         {
@@ -232,7 +217,7 @@ namespace FH.AssetBundleBuilder.Ed
 
 
 
-        public IEnumerator<AssetGroupObj> GetEnumerator()
+        public IEnumerator<AssetObj> GetEnumerator()
         {
             foreach (var a in _main_objs)
                 yield return a;
@@ -247,7 +232,7 @@ namespace FH.AssetBundleBuilder.Ed
 
 
 
-        public void MoveToMain(AssetGroupObj obj, AssetGroupObj.EAssignState state)
+        public void MoveToMain(AssetObj obj, AssetObj.EAssignState state)
         {
             if (_NameWithGuid != null)
             {
@@ -266,7 +251,7 @@ namespace FH.AssetBundleBuilder.Ed
             _SortDirty = true;
         }
 
-        public void MoveToDep(AssetGroupObj obj, AssetGroupObj.EAssignState state)
+        public void MoveToDep(AssetObj obj, AssetObj.EAssignState state)
         {
             if (obj.BundleNode != null && obj.BundleNode != this)
             {

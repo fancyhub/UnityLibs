@@ -10,15 +10,15 @@ using System.Collections.Generic;
 
 namespace FH.AssetBundleBuilder.Ed
 {
-    public partial class BundleNodeMap
+    internal partial class BundleNodeMap
     {
         private HashSet<BundleNode> _nodes_set = new HashSet<BundleNode>();
         private Dictionary<string, BundleNode> _named_nodes_dict = new Dictionary<string, BundleNode>();
 
-        private AssetGroupObjMap _asset_group_obj_map;
-        public BundleNodeMap(AssetGroupObjMap asset_group_obj_map)
+        private AssetObjMap _asset_obj_map;
+        public BundleNodeMap(AssetObjMap asset_obj_map)
         {
-            _asset_group_obj_map = asset_group_obj_map;
+            _asset_obj_map = asset_obj_map;
         }
 
         public BundleNode GetNamedNode(string name, bool auto_create)
@@ -40,9 +40,9 @@ namespace FH.AssetBundleBuilder.Ed
             return node;
         }
 
-        public AssetGroupObjMap GetAssetMap()
+        public AssetObjMap GetAssetMap()
         {
-            return _asset_group_obj_map;
+            return _asset_obj_map;
         }
 
         public void RebuildNodeDeps()
@@ -55,9 +55,9 @@ namespace FH.AssetBundleBuilder.Ed
 
             foreach (BundleNode node in _nodes_set)
             {
-                foreach (AssetGroupObj asset in node)
+                foreach (AssetObj asset in node)
                 {
-                    foreach (AssetGroupObj dependency_asset in asset.GetDirectDepAssets())
+                    foreach (AssetObj dependency_asset in asset.GetDirectDepAssets())
                     {
                         node.AddDepNode(dependency_asset.BundleNode);
                     }
@@ -75,9 +75,9 @@ namespace FH.AssetBundleBuilder.Ed
 
             foreach (BundleNode node in _nodes_set)
             {
-                foreach (AssetGroupObj asset in node)
+                foreach (AssetObj asset in node)
                 {
-                    foreach (AssetGroupObj dependency_asset in asset.GetVirtualDirectDepAssets())
+                    foreach (AssetObj dependency_asset in asset.GetVirtualDirectDepAssets())
                     {
                         node.AddVirtualDepNode(dependency_asset.BundleNode);
                     }
@@ -93,15 +93,15 @@ namespace FH.AssetBundleBuilder.Ed
         public void FinalCheck()
         {
             //1. 收集所有的
-            HashSet<AssetGroupObj> allAssets = new HashSet<AssetGroupObj>(_asset_group_obj_map.GetAllAssetGroupObjs().Count);
-            foreach (var p in _asset_group_obj_map.GetAllAssetGroupObjs())
+            HashSet<AssetObj> allAssets = new HashSet<AssetObj>(_asset_obj_map.GetAllAssetObjs().Count);
+            foreach (var p in _asset_obj_map.GetAllAssetObjs())
             {
                 allAssets.Add(p);
             }
-            BuilderLog.Assert(allAssets.Count == _asset_group_obj_map.GetAllAssetGroupObjs().Count);
+            BuilderLog.Assert(allAssets.Count == _asset_obj_map.GetAllAssetObjs().Count);
 
             //2. 收集
-            Dictionary<AssetGroupObj, string> firstSeen = new Dictionary<AssetGroupObj, string>(allAssets.Count);
+            Dictionary<AssetObj, string> firstSeen = new Dictionary<AssetObj, string>(allAssets.Count);
             foreach (var p in _nodes_set)
             {
                 string nodeName = p.GetNodeName();
@@ -110,7 +110,7 @@ namespace FH.AssetBundleBuilder.Ed
                     if (firstSeen.TryGetValue(p2, out var prev))
                     {
                         throw new UnityEditor.Build.BuildFailedException(
-                            $"{p2.GetFirstAssetFilePath()} is duplicate\n  main_objs of [{nodeName}]\n  first seen in [{prev}]");
+                            $"{p2.keyFilePath} is duplicate\n  main_objs of [{nodeName}]\n  first seen in [{prev}]");
                     }
                     firstSeen[p2] = $"main_objs of {nodeName}";
                 }
@@ -120,7 +120,7 @@ namespace FH.AssetBundleBuilder.Ed
                     if (firstSeen.TryGetValue(p2, out var prev))
                     {
                         throw new UnityEditor.Build.BuildFailedException(
-                            $"{p2.GetFirstAssetFilePath()} is duplicate\n  dep_objs of [{nodeName}]\n  first seen in [{prev}]");
+                            $"{p2.keyFilePath} is duplicate\n  dep_objs of [{nodeName}]\n  first seen in [{prev}]");
                     }
                     firstSeen[p2] = $"dep_objs of {nodeName}";
                 }
@@ -133,7 +133,7 @@ namespace FH.AssetBundleBuilder.Ed
             {
                 if (!firstSeen.ContainsKey(p))
                 {
-                    throw new UnityEditor.Build.BuildFailedException($"{p.GetFirstAssetFilePath()} is missing");
+                    throw new UnityEditor.Build.BuildFailedException($"{p.keyFilePath} is missing");
                 }
             }
         }

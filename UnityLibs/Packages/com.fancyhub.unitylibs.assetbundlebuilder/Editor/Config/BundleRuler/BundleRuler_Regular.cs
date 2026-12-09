@@ -31,7 +31,7 @@ namespace FH.AssetBundleBuilder.Ed
             return this;
         }
 
-        public string GetBundleName(ABBuildContext context,string asset_path, EAssetObjType asset_type, bool need_export)
+        public string GetBundleName(ABBuildContext context,string asset_path, EAssetFileType asset_type, bool need_export)
         {
             if (!need_export && OnlyExportFile)
                 return null;

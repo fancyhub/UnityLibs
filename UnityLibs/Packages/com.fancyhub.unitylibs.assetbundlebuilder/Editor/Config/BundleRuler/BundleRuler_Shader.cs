@@ -24,12 +24,12 @@ namespace FH.AssetBundleBuilder.Ed
             return this;
         }
 
-        public string GetBundleName(ABBuildContext context, string asset_path, EAssetObjType asset_type, bool need_export)
+        public string GetBundleName(ABBuildContext context, string asset_path, EAssetFileType asset_type, bool need_export)
         {
-            if (asset_type == EAssetObjType.shader)
+            if (asset_type == EAssetFileType.shader)
                 return BundleName;
 
-            if (asset_type == EAssetObjType.shader_var_collection && IncludeShaderVariantCollection)
+            if (asset_type == EAssetFileType.shader_var_collection && IncludeShaderVariantCollection)
                 return BundleName;
 
             return null;

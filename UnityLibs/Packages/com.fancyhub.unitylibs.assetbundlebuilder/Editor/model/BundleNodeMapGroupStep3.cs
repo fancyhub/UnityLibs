@@ -11,7 +11,7 @@ using System.Text;
 
 namespace FH.AssetBundleBuilder.Ed
 {
-    public partial class BundleNodeMap
+    internal partial class BundleNodeMap
     {
         public void BuildGroupStep3_BuildOthers(BundleNameDict assetBundleNames, EBundleGroupPolicy policy, IBundleSpliter spliter)
         {
@@ -24,10 +24,10 @@ namespace FH.AssetBundleBuilder.Ed
 
         private readonly struct AssetGroupEdge : IEquatable<AssetGroupEdge>
         {
-            public readonly AssetGroupObj From;
-            public readonly AssetGroupObj To;
+            public readonly AssetObj From;
+            public readonly AssetObj To;
 
-            public AssetGroupEdge(AssetGroupObj from, AssetGroupObj to)
+            public AssetGroupEdge(AssetObj from, AssetObj to)
             {
                 From = from;
                 To = to;
@@ -47,11 +47,11 @@ namespace FH.AssetBundleBuilder.Ed
         private sealed class GroupRequest
         {
             public readonly string Name;
-            public readonly List<AssetGroupObj> Assets;
+            public readonly List<AssetObj> Assets;
             public readonly BundleNode Target;
             public readonly bool IsNew;
 
-            public GroupRequest(string name, List<AssetGroupObj> groups, BundleNode target, bool isNew)
+            public GroupRequest(string name, List<AssetObj> groups, BundleNode target, bool isNew)
             {
                 Name = name;
                 Assets = groups;
@@ -63,7 +63,7 @@ namespace FH.AssetBundleBuilder.Ed
         private sealed class GroupPreview
         {
             public readonly GroupRequest Request;
-            public readonly HashSet<AssetGroupObj> Moving = new HashSet<AssetGroupObj>();
+            public readonly HashSet<AssetObj> Moving = new HashSet<AssetObj>();
             public readonly HashSet<AssetGroupEdge> Affected = new HashSet<AssetGroupEdge>();
             public readonly HashSet<(BundleNode from, BundleNode to)> ChangedBundleEdges = new HashSet<(BundleNode, BundleNode)>();
             public readonly List<AssetGroupEdge> Breaks = new List<AssetGroupEdge>();
@@ -72,14 +72,14 @@ namespace FH.AssetBundleBuilder.Ed
             public GroupPreview(GroupRequest request)
             {
                 Request = request;
-                foreach (var group in request.Assets)
+                foreach (var asset in request.Assets)
                 {
-                    if (group.BundleNode != request.Target)
-                        Moving.Add(group);
+                    if (asset.BundleNode != request.Target)
+                        Moving.Add(asset);
                 }
             }
 
-            public BundleNode GetBundle(AssetGroupObj group)
+            public BundleNode GetBundle(AssetObj group)
             {
                 return Moving.Contains(group) ? Request.Target : group.BundleNode;
             }
@@ -113,34 +113,34 @@ namespace FH.AssetBundleBuilder.Ed
 
             private IEnumerable<GroupRequest> CreateRequests()
             {
-                var requests = new SortedDictionary<string, List<AssetGroupObj>>(StringComparer.Ordinal);
-                foreach (var group in _map._asset_group_obj_map.GetAllAssetGroupObjs())
+                var requests = new SortedDictionary<string, List<AssetObj>>(StringComparer.Ordinal);
+                foreach (var asset in _map._asset_obj_map.GetAllAssetObjs())
                 {
-                    if (group.IsTopAsset() || !_names.TryGetValue(group, out var name) || string.IsNullOrEmpty(name))
+                    if (asset.IsTopAsset() || !_names.TryGetValue(asset, out var name) || string.IsNullOrEmpty(name))
                         continue;
                     if (!requests.TryGetValue(name, out var groups))
-                        requests.Add(name, groups = new List<AssetGroupObj>());
-                    groups.Add(group);
+                        requests.Add(name, groups = new List<AssetObj>());
+                    groups.Add(asset);
                 }
 
                 foreach (var pair in requests)
                 {
-                    pair.Value.Sort((a, b) => StringComparer.Ordinal.Compare(GroupKey(a), GroupKey(b)));
+                    pair.Value.Sort(AssetObj.Comparer);
                     bool isNew = !_map._named_nodes_dict.TryGetValue(pair.Key, out var target);
                     if (isNew)
-                        target = new BundleNode(pair.Key) { _IsSceneNode = pair.Value[0].IsSceneObj() };
+                        target = new BundleNode(pair.Key) { _IsSceneNode = pair.Value[0].IsScene() };
                     yield return new GroupRequest(pair.Key, pair.Value, target, isNew);
                 }
             }
 
             private void ApplyRequest(GroupRequest request)
             {
-                foreach (var group in request.Assets)
+                foreach (var asset in request.Assets)
                 {
-                    if (group.BundleNode == null)
-                        throw new UnityEditor.Build.BuildFailedException($"Asset has not been assigned: {GroupKey(group)}");
-                    if (request.Target.IsSceneNode() != group.IsSceneObj())
-                        throw new UnityEditor.Build.BuildFailedException($"Scene and non-scene assets cannot share bundle [{request.Name}]: {GroupKey(group)}");
+                    if (asset.BundleNode == null)
+                        throw new UnityEditor.Build.BuildFailedException($"Asset has not been assigned: {asset.keyFilePath}");
+                    if (request.Target.IsSceneNode() != asset.IsScene())
+                        throw new UnityEditor.Build.BuildFailedException($"Scene and non-scene assets cannot share bundle [{request.Name}]: {asset.keyFilePath}");
                 }
 
                 if (request.IsNew)
@@ -166,7 +166,7 @@ namespace FH.AssetBundleBuilder.Ed
                 foreach (var edge in preview.Breaks)
                 {
                     edge.From.BreakVirtualDep(edge.To);
-                    BuilderLog.Warning($"Virtual dependency removed: {GroupKey(edge.From)} -> {GroupKey(edge.To)}");
+                    BuilderLog.Warning($"Virtual dependency removed: {edge.From.keyFilePath} -> {edge.To.keyFilePath}");
                 }
                 if (request.IsNew)
                 {
@@ -175,23 +175,22 @@ namespace FH.AssetBundleBuilder.Ed
                 }
 
                 var oldBundles = new HashSet<BundleNode>();
-                foreach (var group in request.Assets)
+                foreach (var asset in request.Assets)
                 {
-                    var oldBundle = group.BundleNode;
+                    var oldBundle = asset.BundleNode;
                     if (oldBundle == request.Target)
                     {
-                        oldBundle._dep_objs.Remove(group);
-                        if (!oldBundle._main_objs.Contains(group))
-                            request.Target.MoveToMain(group, AssetGroupObj.EAssignState.OwnBundle);
+                        oldBundle._dep_objs.Remove(asset);
+                        if (!oldBundle._main_objs.Contains(asset))
+                            request.Target.MoveToMain(asset, AssetObj.EAssignState.OwnBundle);
                         else
-                            group.AssignState = AssetGroupObj.EAssignState.OwnBundle;
+                            asset.AssignState = AssetObj.EAssignState.OwnBundle;
                     }
                     else
                     {
-                        request.Target.MoveToMain(group, AssetGroupObj.EAssignState.OwnBundle);
+                        request.Target.MoveToMain(asset, AssetObj.EAssignState.OwnBundle);
                         oldBundles.Add(oldBundle);
                     }
-                    group.DepOwner = null;
                 }
                 foreach (var oldBundle in oldBundles)
                     RemoveEmptyOrPromoteShared(oldBundle);
@@ -208,13 +207,12 @@ namespace FH.AssetBundleBuilder.Ed
                     return;
                 }
 
-                var deps = new List<AssetGroupObj>(node._dep_objs);
-                deps.Sort((a, b) => StringComparer.Ordinal.Compare(GroupKey(a), GroupKey(b)));
+                var deps = new List<AssetObj>(node._dep_objs);
+                deps.Sort(AssetObj.Comparer);
                 node._dep_objs.Clear();
                 foreach (var dep in deps)
                 {
-                    dep.DepOwner = null;
-                    node.MoveToMain(dep, AssetGroupObj.EAssignState.SharedBundle);
+                    node.MoveToMain(dep, AssetObj.EAssignState.SharedBundle);
                 }
             }
 
@@ -247,14 +245,14 @@ namespace FH.AssetBundleBuilder.Ed
             public void RebuildAndCheck()
             {
                 _edges.Clear();
-                foreach (var asset in _map._asset_group_obj_map.GetAllAssetGroupObjs())
+                foreach (var asset in _map._asset_obj_map.GetAllAssetObjs())
                 {
                     if (asset.BundleNode == null || !_map._nodes_set.Contains(asset.BundleNode))
-                        throw new UnityEditor.Build.BuildFailedException($"Asset has not been assigned: {GroupKey(asset)}");
+                        throw new UnityEditor.Build.BuildFailedException($"Asset has not been assigned: {asset.keyFilePath}");
                     foreach (var dep in asset.GetVirtualDirectDepAssets())
                     {
                         if (dep.BundleNode == null || !_map._nodes_set.Contains(dep.BundleNode))
-                            throw new UnityEditor.Build.BuildFailedException($"Dependency has not been assigned: {GroupKey(dep)}");
+                            throw new UnityEditor.Build.BuildFailedException($"Dependency has not been assigned: {dep.keyFilePath}");
                         AddEdge(asset.BundleNode, dep.BundleNode, new AssetGroupEdge(asset, dep));
                     }
                 }
@@ -264,7 +262,7 @@ namespace FH.AssetBundleBuilder.Ed
             public GroupPreview Preview(GroupRequest request, bool breakCycles)
             {
                 var preview = new GroupPreview(request);
-                foreach (AssetGroupObj asset in preview.Moving)
+                foreach (AssetObj asset in preview.Moving)
                 {
                     foreach (var dependent in asset.GetVirtualDirectReverseDepAssets())
                         preview.Affected.Add(new AssetGroupEdge(dependent, asset));
@@ -408,7 +406,7 @@ namespace FH.AssetBundleBuilder.Ed
                 return null;
             }
 
-            private AssetGroupEdge ChooseBreak(HashSet<AssetGroupObj> moving, List<BundleNode> cycle)
+            private AssetGroupEdge ChooseBreak(HashSet<AssetObj> moving, List<BundleNode> cycle)
             {
                 var incoming = new List<AssetGroupEdge>();
                 var outgoing = new List<AssetGroupEdge>();
@@ -429,8 +427,8 @@ namespace FH.AssetBundleBuilder.Ed
 
             private static int CompareAssetEdges(AssetGroupEdge a, AssetGroupEdge b)
             {
-                int result = StringComparer.Ordinal.Compare(GroupKey(a.From), GroupKey(b.From));
-                return result != 0 ? result : StringComparer.Ordinal.Compare(GroupKey(a.To), GroupKey(b.To));
+                int result = StringComparer.Ordinal.Compare(a.From.keyFilePath, b.From.keyFilePath);
+                return result != 0 ? result : StringComparer.Ordinal.Compare(a.To.keyFilePath, b.To.keyFilePath);
             }
 
             private string DescribeCycle(GroupRequest request, List<BundleNode> cycle)
@@ -451,27 +449,9 @@ namespace FH.AssetBundleBuilder.Ed
                 return text.ToString();
             }
 
-            private static string DescribeAssetEdge(AssetGroupObj from, AssetGroupObj to)
+            private static string DescribeAssetEdge(AssetObj from, AssetObj to)
             {
-                string fromPath = null;
-                string toPath = null;
-                foreach (var asset in from.GetAssets())
-                {
-                    foreach (var dep in asset.GetDirectDepObjs())
-                    {
-                        if (!to.Contains(dep)) continue;
-                        int comparison = fromPath == null ? -1 : StringComparer.Ordinal.Compare(asset.FilePath, fromPath);
-                        if (comparison < 0 || (comparison == 0 && StringComparer.Ordinal.Compare(dep.FilePath, toPath) < 0))
-                        {
-                            fromPath = asset.FilePath;
-                            toPath = dep.FilePath;
-                        }
-                    }
-                }
-
-                return fromPath != null
-                    ? $"{fromPath} -> {toPath}"
-                    : $"asset group [{GroupKey(from)}] -> asset group [{GroupKey(to)}]";
+                return $"asset [{from.keyFilePath}] -> asset [{to.keyFilePath}]";
             }
 
             private void CheckExistingCycles()
@@ -512,19 +492,17 @@ namespace FH.AssetBundleBuilder.Ed
                 string key = null;
                 foreach (var asset in node)
                 {
-                    var path = GroupKey(asset);
+                    var path = asset.keyFilePath;
                     if (key == null || StringComparer.Ordinal.Compare(path, key) < 0) key = path;
                 }
                 return "shared:" + key;
             }
         }
 
-        private static string GroupKey(AssetGroupObj asset)
-        {
-            string key = null;
-            foreach (var inner_asset in asset.GetAssets())
-                if (key == null || StringComparer.Ordinal.Compare(inner_asset.FilePath, key) < 0) key = inner_asset.FilePath;
-            return key;
-        }
-    }     
+    }
+
+    internal partial class BundleNode
+    {
+
+    }
 }

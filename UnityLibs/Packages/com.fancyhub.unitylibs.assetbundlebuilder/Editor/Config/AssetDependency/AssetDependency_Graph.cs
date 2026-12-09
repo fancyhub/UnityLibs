@@ -29,7 +29,7 @@ namespace FH.AssetBundleBuilder.Ed
             return this;
         }
 
-        public List<string> CollectDirectDeps(string asset_path, EAssetObjType asset_type)
+        public List<string> CollectDirectDeps(string asset_path, EAssetFileType asset_type)
         {
             var asset = _graph.FindAsset(asset_path);
 

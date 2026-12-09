@@ -12,11 +12,11 @@ using System.Text;
 namespace FH.AssetBundleBuilder.Ed
 {
 
-    public partial class BundleNodeMap
+    internal partial class BundleNodeMap
     {
         public void BuildGroup(ABBuildContext context)
         {
-            var bundleNames = BuildGroupStep1_PreProcess(_asset_group_obj_map);
+            var bundleNames = BuildGroupStep1_PreProcess(_asset_obj_map);
             BuildGroupStep2_BuildTop(bundleNames);
 
             IBundleSpliter spliter = _CreateSpliter(context);

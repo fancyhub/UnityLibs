@@ -106,9 +106,9 @@ namespace FH.AssetBundleBuilder.Ed
             }
         }
 
-        public static AssetGraph CreateFromBundleNodeMap(AssetObjMap asset_map, BundleNodeMap bundle_map)
+        internal static AssetGraph CreateFromBundleNodeMap(AssetFileMap asset_map, BundleNodeMap bundle_map)
         {
-            var assets_set = asset_map.GetAllObjects();
+            var assets_set = asset_map.GetAllFiles();
             List<Asset> assets_list = new List<Asset>(assets_set.Count);
             Dictionary<string, Asset> asset_dict = new Dictionary<string, Asset>(assets_set.Count);
 
@@ -145,7 +145,7 @@ namespace FH.AssetBundleBuilder.Ed
                 foreach (var p in assets_set)
                 {
                     temp_deps.Clear();
-                    foreach (var p2 in p.Value.GetDirectDepObjs())
+                    foreach (var p2 in p.Value.GetDirectDepFiles())
                     {
                         asset_dict.TryGetValue(p2.FilePath, out Asset asset);
                         if (asset == null)
@@ -174,31 +174,31 @@ namespace FH.AssetBundleBuilder.Ed
             {
                 List<int> temp_assets = new List<int>();
 
-                foreach (var p in nodes_set)
+                foreach (BundleNode bundle_node in nodes_set)
                 {
                     Bundle bundle = new Bundle()
                     {
-                        Name = p.GetFinalNodeName(),
+                        Name = bundle_node.GetFinalNodeName(),
                     };
 
                     bundles_list.Add(bundle);
                     bundle_dict.Add(bundle.Name, bundle);
 
                     temp_assets.Clear();
-                    foreach (AssetGroupObj asset_group_obj in p)
+                    foreach (AssetObj asset_obj in bundle_node)
                     {
-                        foreach(AssetObj asset_obj in asset_group_obj.GetAssets())
+                        foreach(AssetFile asset_file in asset_obj.GetFiles())
                         {
-                            asset_dict.TryGetValue(asset_obj.FilePath, out Asset asset);
+                            asset_dict.TryGetValue(asset_file.FilePath, out Asset asset);
                             if (asset == null)
                             {
-                                throw new Exception($"找不到Asset {asset_obj.FilePath}");
+                                throw new Exception($"找不到Asset {asset_file.FilePath}");
                             }
                             temp_assets.Add(asset.Index);
                         }                        
                     }
                     bundle.Assets = temp_assets.ToArray();
-                    bundle.Tags = p.GenTagsArray();
+                    bundle.Tags = bundle_node.GenTagsArray();
                 }
 
                 bundles_list.Sort((a, b) => a.Name.CompareTo(b.Name));

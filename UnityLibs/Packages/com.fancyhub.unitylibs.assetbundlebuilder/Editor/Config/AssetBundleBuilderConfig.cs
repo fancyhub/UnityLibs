@@ -139,7 +139,7 @@ namespace FH.AssetBundleBuilder.Ed
                 UnityEngine.Debug.Assert(_Rulers.Count > 0, "规则为空");
             }
 
-            public string GetBundleName(ABBuildContext context, string asset_path, EAssetObjType asset_type, bool need_export)
+            public string GetBundleName(ABBuildContext context, string asset_path, EAssetFileType asset_type, bool need_export)
             {
                 foreach (var p in _Rulers)
                 {

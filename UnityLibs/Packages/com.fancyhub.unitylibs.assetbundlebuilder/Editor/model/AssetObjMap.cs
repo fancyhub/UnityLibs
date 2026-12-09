@@ -11,252 +11,78 @@ using System.Collections.Generic;
 namespace FH.AssetBundleBuilder.Ed
 {
     /// <summary>
-    /// 描述了 Unity的 Assets 之间的依赖关系
+    /// 代表了一个 asset group, 处理asset的循环依赖问题
     /// </summary>
-    public class AssetObjMap
+    internal class AssetObjMap
     {
-        private IAssetDependency _bundle_collection;
-        public bool _has_error_flag = false;
-        private Dictionary<string, AssetObj> _objs_map;
-        private AssetObjectCycleDep _cycle_dep;
+        public static int C_ID_GEN = 100000;
+        private readonly int Id;
+        private List<AssetObj> _AllAssetObjs;
+        private Dictionary<string, AssetObj> _Path2AssetObj;
 
         public AssetObjMap()
         {
-            _objs_map = new Dictionary<string, AssetObj>();
-            _cycle_dep = new AssetObjectCycleDep();
+            Id = ++C_ID_GEN;
         }
 
-        public void SetDepCollection(IAssetDependency collection)
+        public IReadOnlyList<AssetObj> GetAllAssetObjs()
         {
-            _bundle_collection = collection;
+            return _AllAssetObjs;
         }
 
-        public AssetObj AddObject(string path, string address_name = null)
+        public AssetObj FindGroupObject(string path)
         {
-            if (string.IsNullOrEmpty(path))
-                return null;
-
-            path = path.Replace('\\', '/');
-
-            AssetObj obj = FindObject(path);
-            if (obj != null)
-            {
-                obj.NeedExport = true;
-                obj.AddressName = address_name;
-                return obj;
-            }
-
-            _cycle_dep.Clear();
-            obj = _CreateAssetObject(path, _cycle_dep);
-            if (null == obj)
-                return obj;
-
-            obj.AddressName = address_name;
-            obj.NeedExport = true;
-
-            //把循环依赖变成一个组
-            _cycle_dep.ProcessCycleDep();
-
+            _Path2AssetObj.TryGetValue(path, out AssetObj obj);
             return obj;
         }
 
-        public AssetObj FindObject(string path)
+        public void CalcAssetDepth()
         {
-            if (string.IsNullOrEmpty(path))
-                return null;
-            path = path.Replace('\\', '/');
-
-            AssetObj obj_ret = null;
-            _objs_map.TryGetValue(path, out obj_ret);
-            return obj_ret;
+            foreach (var p in _AllAssetObjs)
+            {
+                p.CalcDepth();
+            }
         }
 
-        public List<AssetObj> FindObjects(EAssetObjType obj_type)
+        public static AssetObjMap Create(AssetFileMap assetFileMap)
         {
-            List<AssetObj> ret = new List<AssetObj>();
-            foreach (var p in _objs_map)
+            var all_files = assetFileMap.GetAllFiles();
+
+            List<AssetObj> all_objs = new List<AssetObj>(all_files.Count);
+            Dictionary<string, AssetObj> path_2_asset_obj = new(all_files.Count);
+
+            //1. 创建
+            foreach (var p in all_files)
             {
-                if (p.Value.AssetType == obj_type)
-                {
-                    ret.Add(p.Value);
-                }
-            }
-            return ret;
-        }
-        
-
-        public IReadOnlyCollection<KeyValuePair<string, AssetObj>> GetAllObjects()
-        {
-            return _objs_map;
-        } 
- 
-        private AssetObj _CreateAssetObject(string path, AssetObjectCycleDep cycle_dep)
-        { 
-            AssetObj ret_obj = new AssetObj(path, _bundle_collection.FileGuid(path));
-            {
-
-                _objs_map.Add(path, ret_obj);
-                cycle_dep.Add(ret_obj);
-
-                if (ret_obj.AssetType == EAssetObjType.none)
-                {
-                    BuilderLog.AssertFormat(false, "Unknow res type:{0}", path);
-                }
-            }
-
-
-            List<string> deps_paths = _bundle_collection.CollectDirectDeps(ret_obj.FilePath, ret_obj.AssetType);
-            foreach (string dep_path in deps_paths)
-            {
-                if (dep_path == null)
-                {
-                    string error_msg = "该对象的依赖里面包含空对象：" + path;
-                    _has_error_flag = true;
-                    BuilderLog.Error(error_msg);
+                if (path_2_asset_obj.TryGetValue(p.Value.FilePath, out AssetObj obj))
                     continue;
-                }
 
-                //比较坑，有的时候，自己依赖自己
-                if (dep_path == path)
+                AssetObj asset_obj = new AssetObj(p.Value);
+                all_objs.Add(asset_obj);
+                foreach (AssetFile p2 in asset_obj.GetFiles())
                 {
-                    continue;
+                    path_2_asset_obj.Add(p2.FilePath, asset_obj);
                 }
+            }
 
-                AssetObj dep_obj = FindObject(dep_path);
-                if (dep_obj == null)
+            //2. 依赖
+            foreach (AssetObj asset_obj in all_objs)
+            {
+                foreach (AssetFile file in asset_obj.GetFiles())
                 {
-                    dep_obj = _CreateAssetObject(dep_path, cycle_dep);
-                    if (dep_obj == null)
+                    foreach (AssetFile dep_file in file.GetDirectDepFiles())
                     {
-                        BuilderLog.Warning("依赖文件创建失败:{0} 依赖的 {1} ", path, dep_path);
-                        continue;
+                        AssetObj dep_obj = path_2_asset_obj[dep_file.FilePath];
+                        asset_obj.AddDep(dep_obj);
                     }
                 }
-                ret_obj.AddDirectDep(dep_obj);
             }
-            return ret_obj;
+
+            return new AssetObjMap()
+            {
+                _AllAssetObjs = all_objs,
+                _Path2AssetObj = path_2_asset_obj,
+            };
         }
-        #region 私有类
-        /// <summary>
-        /// 循环依赖的处理对象
-        /// </summary>
-        private class AssetObjectCycleDep
-        {
-            //当添加一个对象的时候，可能要把很多 他所依赖的object 添加进来        
-            public List<AssetObj> _obj_list = new List<AssetObj>(100);
-            public List<AssetObj> _stack = new List<AssetObj>(20);
-
-            public void Clear()
-            {
-                _obj_list.Clear();
-            }
-
-            /// <summary>
-            /// 获取新添加的对象列表
-            /// </summary>        
-            public List<AssetObj> GetObjListNew()
-            {
-                return _obj_list;
-            }
-
-            public void Add(AssetObj obj)
-            {
-                _obj_list.Add(obj);
-            }
-
-            //把循环依赖变成一个组
-            public void ProcessCycleDep()
-            {
-                while (true)
-                {
-                    _stack.Clear();
-                    bool found = false;
-                    foreach (var obj in _obj_list)
-                    {
-                        bool find = _find_cycle_dep_objs(obj, _stack);
-                        if (find)
-                        {
-                            _combine_cycle_objs(_stack);
-                            _stack.Clear();
-                            found = true;
-                            break;
-                        }
-                    }
-
-                    if (!found)
-                        break;
-                }
-            }
-
-            private bool _find_cycle_dep_objs(AssetObj obj, List<AssetObj> stack)
-            {
-                if (stack.Contains(obj))
-                {
-                    stack.Add(obj);
-                    return true;
-                }
-
-                stack.Add(obj);
-                foreach (var a in obj.GetDirectDepObjs())
-                {
-                    if (_find_cycle_dep_objs(a, stack))
-                    {
-                        return true;
-                    }
-                }
-                stack.RemoveAt(stack.Count - 1);
-                return false;
-            }
-
-
-            private void _combine_cycle_objs(List<AssetObj> stack)
-            {
-                int count = stack.Count;
-                AssetObj last_obj = stack[count - 1];
-                int first_index = stack.IndexOf(last_obj);
-
-                BuilderLog.Assert(first_index < (count - 1));
-
-                //从first_index 到最后一个都算是一组，相互依赖
-
-                HashSet<AssetObj> cycle_objs = new HashSet<AssetObj>();
-                HashSet<AssetObj> cycle_direct_dep_objs = new HashSet<AssetObj>();
-                for (int i = first_index; i < count - 1; i++)
-                {
-                    AssetObj self_obj = stack[i];
-
-                    cycle_objs.Add(self_obj);
-
-                    if (self_obj.GetCycleObjs() != null)
-                    {
-                        foreach (var bb in self_obj.GetCycleObjs())
-                        {
-                            cycle_objs.Add(bb);
-                        }
-                    }
-
-                    foreach (var bb in self_obj.GetDirectDepObjs())
-                    {
-                        cycle_direct_dep_objs.Add(bb);
-                    }
-                }
-
-                foreach (var a in cycle_objs)
-                {
-                    cycle_direct_dep_objs.Remove(a);
-                }
-
-
-                foreach (var a in cycle_objs)
-                {
-                    a.SetCycleObjs(cycle_objs, cycle_direct_dep_objs);
-                }
-            }
-        }
-
-         
-        #endregion
-
     }
-
 }

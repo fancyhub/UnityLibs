@@ -11,40 +11,40 @@ using System.Text;
 namespace FH.AssetBundleBuilder.Ed
 {
     //Step 1
-    public partial class BundleNodeMap
+    internal partial class BundleNodeMap
     {
-        public class BundleNameDict : Dictionary<AssetGroupObj, string>
+        public class BundleNameDict : Dictionary<AssetObj, string>
         {
 
         }
-        public static BundleNameDict BuildGroupStep1_PreProcess(AssetGroupObjMap asset_group_obj_map)
+        public static BundleNameDict BuildGroupStep1_PreProcess(AssetObjMap asset_group_obj_map)
         {
             return BundleNamePreprocessor.PreProcess(asset_group_obj_map);
         }
 
         private static class BundleNamePreprocessor
         {
-            public static BundleNameDict PreProcess(AssetGroupObjMap asset_group_obj_map)
+            public static BundleNameDict PreProcess(AssetObjMap asset_obj_map)
             {
                 bool fatal_error = false; //这个不可忽略
                 bool normal_error = false; //这个可以忽略
                 BundleNameDict ret = new BundleNameDict();
 
-                Dictionary<string, AssetGroupObj> scene_bundles = new Dictionary<string, AssetGroupObj>();
+                Dictionary<string, AssetObj> scene_bundles = new Dictionary<string, AssetObj>();
 
                 //先处理场景资源
-                foreach (AssetGroupObj asset_group_obj in asset_group_obj_map.GetAllAssetGroupObjs())
+                foreach (AssetObj asset_obj in asset_obj_map.GetAllAssetObjs())
                 {
-                    if (!asset_group_obj.IsSceneObj())
+                    if (!asset_obj.IsScene())
                         continue;
-                    string bundle_name = _GetAssetGroupObjName(ref normal_error, asset_group_obj);
+                    string bundle_name = _GetAssetGroupObjName(ref normal_error, asset_obj);
                     if (bundle_name == null)
                     {
                         fatal_error = true;
                         {
                             _Sb.Clear();
                             _Sb.Append("FatalError: scene asset hasn't bundle name, ");
-                            _Sb.AppendLine(asset_group_obj.GetFirstAssetFilePath());
+                            _Sb.AppendLine(asset_obj.keyFilePath);
                             _Sb.AppendLine();
                             string msg = _Sb.ToString();
                             BuilderLog.Error(msg);
@@ -52,20 +52,20 @@ namespace FH.AssetBundleBuilder.Ed
                         continue;
                     }
 
-                    ret.Add(asset_group_obj, bundle_name);
-                    scene_bundles[bundle_name] = asset_group_obj;
+                    ret.Add(asset_obj, bundle_name);
+                    scene_bundles[bundle_name] = asset_obj;
 
                 }
 
                 //处理非场景资源
-                foreach (AssetGroupObj asset_group_obj in asset_group_obj_map.GetAllAssetGroupObjs())
+                foreach (AssetObj asset_group_obj in asset_obj_map.GetAllAssetObjs())
                 {
-                    if (asset_group_obj.IsSceneObj())
+                    if (asset_group_obj.IsScene())
                         continue;
                     string bundle_name = _GetAssetGroupObjName(ref normal_error, asset_group_obj);
                     if (bundle_name == null)
                     {
-                        if (asset_group_obj.IsDepByOthers())
+                        if (!asset_group_obj.IsTopAsset())
                             continue;
 
                         fatal_error = true;
@@ -73,7 +73,7 @@ namespace FH.AssetBundleBuilder.Ed
                         {
                             _Sb.Clear();
                             _Sb.AppendLine("FatalError: asset hasn't bundle name and is not be dep by others");
-                            foreach (var p in asset_group_obj.GetAssets())
+                            foreach (var p in asset_group_obj.GetFiles())
                             {
                                 _Sb.Append('\t');
                                 _Sb.AppendLine(p.FilePath);
@@ -103,12 +103,12 @@ namespace FH.AssetBundleBuilder.Ed
                         else
                             _Sb.Append("asset is in scene bundle, these assets will not be in the bundle: ");
                         _Sb.AppendLine(bundle_name);
-                        foreach (var p in asset_group_obj.GetAssets())
+                        foreach (var p in asset_group_obj.GetFiles())
                         {
                             _Sb.Append('\t');
                             _Sb.AppendLine(p.FilePath);
                         }
-                        foreach (var p in scene_asset.GetAssets())
+                        foreach (var p in scene_asset.GetFiles())
                         {
                             _Sb.Append('\t');
                             _Sb.AppendLine(p.FilePath);
@@ -129,10 +129,10 @@ namespace FH.AssetBundleBuilder.Ed
             }
 
             private static StringBuilder _Sb = new StringBuilder();
-            private static string _GetAssetGroupObjName(ref bool error, AssetGroupObj asset_group_obj)
+            private static string _GetAssetGroupObjName(ref bool error, AssetObj asset_group_obj)
             {
                 string bundle_name = null;
-                foreach (AssetObj asset in asset_group_obj.GetAssets())
+                foreach (AssetFile asset in asset_group_obj.GetFiles())
                 {
                     if (asset.NamedBundleName == null)
                         continue;
@@ -147,7 +147,7 @@ namespace FH.AssetBundleBuilder.Ed
                         {
                             _Sb.Clear();
                             _Sb.AppendLine("cycle assets can't be in different bundles");
-                            foreach (var p in asset_group_obj.GetAssets())
+                            foreach (var p in asset_group_obj.GetFiles())
                             {
                                 _Sb.Append("\t[");
                                 _Sb.Append(p.NamedBundleName);

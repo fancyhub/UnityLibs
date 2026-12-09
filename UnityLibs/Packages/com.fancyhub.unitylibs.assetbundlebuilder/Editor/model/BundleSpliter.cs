@@ -10,13 +10,13 @@ using System.Collections.Generic;
 
 namespace FH.AssetBundleBuilder.Ed
 {
-    public interface IBundleSpliter
+    internal interface IBundleSpliter
     {
         void Split(BundleNodeMap nodeMap);
         void Split(HashSet<BundleNode> nodes);
     }
 
-    public class BundleSpliter_Greed : IBundleSpliter
+    internal class BundleSpliter_Greed : IBundleSpliter
     {
         public void Split(BundleNodeMap nodeMap)
         {
@@ -27,7 +27,7 @@ namespace FH.AssetBundleBuilder.Ed
         }
     }
 
-    public class BundleSpliter_Pure : IBundleSpliter
+    internal class BundleSpliter_Pure : IBundleSpliter
     {
         public void Split(BundleNodeMap nodeMap)
         {
@@ -41,7 +41,7 @@ namespace FH.AssetBundleBuilder.Ed
             {
                 foreach (var asset in node.GetMainObjs())
                 {
-                    if (asset.AssignState == AssetGroupObj.EAssignState.SharedBundle)
+                    if (asset.AssignState == AssetObj.EAssignState.SharedBundle)
                     {
                         sharedNodes.Add(node);
                         break;
@@ -49,21 +49,21 @@ namespace FH.AssetBundleBuilder.Ed
                 }
             }
 
-            var sharedAssets = new HashSet<AssetGroupObj>();
+            var sharedAssets = new HashSet<AssetObj>();
             foreach (var node in sharedNodes)
             {
                 foreach (var asset in node)
                 {
-                    if (asset.AssignState == AssetGroupObj.EAssignState.OwnBundle || asset.IsSceneObj())
-                        throw new UnityEditor.Build.BuildFailedException($"Cannot split a named or scene asset: {asset.GetFirstAssetFilePath()}");
+                    if (asset.AssignState == AssetObj.EAssignState.OwnBundle || asset.IsScene())
+                        throw new UnityEditor.Build.BuildFailedException($"Cannot split a named or scene asset: {asset.keyFilePath}");
                     if (asset.BundleNode != node || !sharedAssets.Add(asset))
-                        throw new UnityEditor.Build.BuildFailedException($"Invalid or duplicate shared asset: {asset.GetFirstAssetFilePath()}");
+                        throw new UnityEditor.Build.BuildFailedException($"Invalid or duplicate shared asset: {asset.keyFilePath}");
                 }
             }
 
-            var owners = new Dictionary<AssetGroupObj, HashSet<BundleNode>>(sharedAssets.Count);
-            var remaining = new Dictionary<AssetGroupObj, int>(sharedAssets.Count);
-            var ready = new Queue<AssetGroupObj>();
+            var owners = new Dictionary<AssetObj, HashSet<BundleNode>>(sharedAssets.Count);
+            var remaining = new Dictionary<AssetObj, int>(sharedAssets.Count);
+            var ready = new Queue<AssetObj>();
             foreach (var asset in sharedAssets)
             {
                 var assetOwners = new HashSet<BundleNode>();
@@ -71,7 +71,7 @@ namespace FH.AssetBundleBuilder.Ed
                 foreach (var dependent_asset in asset.GetVirtualDirectReverseDepAssets())
                 {
                     if (dependent_asset.BundleNode == null || !nodes.Contains(dependent_asset.BundleNode))
-                        throw new UnityEditor.Build.BuildFailedException($"Unassigned dependent: {dependent_asset.GetFirstAssetFilePath()}");
+                        throw new UnityEditor.Build.BuildFailedException($"Unassigned dependent: {dependent_asset.keyFilePath}");
                     if (sharedAssets.Contains(dependent_asset))
                         count++;
                     else
@@ -104,7 +104,7 @@ namespace FH.AssetBundleBuilder.Ed
             if (remaining.Count != 0)
             {
                 foreach (var asset in remaining.Keys)
-                    throw new UnityEditor.Build.BuildFailedException($"Cannot split cyclic shared assets: {asset.GetFirstAssetFilePath()}");
+                    throw new UnityEditor.Build.BuildFailedException($"Cannot split cyclic shared assets: {asset.keyFilePath}");
             }
 
             foreach (var node in nodes)
@@ -114,7 +114,7 @@ namespace FH.AssetBundleBuilder.Ed
                     foreach (var dependency_asset in asset.GetVirtualDirectDepAssets())
                     {
                         if (dependency_asset.BundleNode == null || !nodes.Contains(dependency_asset.BundleNode))
-                            throw new UnityEditor.Build.BuildFailedException($"Unassigned dependency: {dependency_asset.GetFirstAssetFilePath()}");
+                            throw new UnityEditor.Build.BuildFailedException($"Unassigned dependency: {dependency_asset.keyFilePath}");
                     }
                 }
             }
@@ -129,8 +129,7 @@ namespace FH.AssetBundleBuilder.Ed
                     ownerBundles.Add(assetOwners, bundle);
                     nodes.Add(bundle);
                 }
-                asset.DepOwner = null;
-                bundle.MoveToMain(asset, AssetGroupObj.EAssignState.SharedBundle);
+                bundle.MoveToMain(asset, AssetObj.EAssignState.SharedBundle);
             }
 
             foreach (var node in sharedNodes)

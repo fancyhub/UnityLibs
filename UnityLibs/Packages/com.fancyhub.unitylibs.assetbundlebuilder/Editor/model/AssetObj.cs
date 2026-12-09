@@ -7,66 +7,166 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 
 namespace FH.AssetBundleBuilder.Ed
 {
     /// <summary>
-    /// 代表了一个 asset
+    /// 代表了一个 asset group, 处理asset的循环依赖问题
     /// </summary>
-    public class AssetObj
+    internal partial class AssetObj
     {
+        public struct Depth
+        {
+            public int Min;
+            public int Max;
+
+            public static Depth Create() { return new Depth() { Min = int.MaxValue, Max = int.MinValue, }; }
+
+            public bool SetDepth(int depth)
+            {
+                bool ret = false;
+                if (depth < Min) { Min = depth; ret = true; }
+                if (depth > Max) { Max = depth; ret = true; }
+                return ret;
+            }
+        }
         public static int C_ID_GEN = 100000;
-        private readonly int Id;
-        public readonly string FilePath = null;
-        public readonly string GUID = null;
-        public readonly EAssetObjType AssetType;
+        public readonly int Id;
+        private Depth _Depth = Depth.Create();
 
-        public bool NeedExport = false;
-        public string AddressName = null;
+        private List<AssetFile> _Files;
 
-        public string NamedBundleName = null;//指定了BundleName
+        private HashSet<AssetObj> _DirectDepObjs = new();  //直接依赖
+        private HashSet<AssetObj> _DirectReverseDepObjs = new(); //直接被依赖的对象
 
-        //这个里面是循环依赖的objs
-        //如果该对象和某些对象是循环依赖，这个属性，就会共享，包含这一组循环依赖的所有对象
-        //_CycleObjs 和 _CycleDirectDepObjs 是在这些对象里面共享的
-        private HashSet<AssetObj> _CycleObjs; //如果a-b-c 循环依赖了,  这里面就是 abc
-        private HashSet<AssetObj> _CycleDirectDepObjs; //这里面包含了_CycleObjs里面所有的_DirectDepObjs, 不包括 _CycleObjs
+        private HashSet<AssetObj> _VirtualDirectDepObjs;
+        private HashSet<AssetObj> _VirtualDirectReverseDepObjs;
 
-        private HashSet<AssetObj> _OrigDirectDepObjs = new HashSet<AssetObj>(); //本身的直接依赖
 
-        public AssetObj(string path, string guid)
+        public BundleNode BundleNode;
+
+        // 分配状态：用于 BuildGroup 时的 dep 归属决策
+        public enum EAssignState
         {
-            FilePath = path;
-            GUID = guid;
+            NotAssigned, //游离的, 没有放到Bundle里面
+            OwnBundle, //在bundle里面,属于强制的, 命名bundle里面的main_objs
+            DepOfBundle, //在bundle的 dep_objs 里面, 是被 main_objs 依赖的
+            SharedBundle, //在bundle的 main_objs 里面, 但是对应bundle的名字是匿名的
+        }
+        public EAssignState AssignState;
+
+        public AssetObj(AssetFile file)
+        {
             Id = ++C_ID_GEN;
-            AssetType = AssetObjType.GetObjType(path);
-        }
 
-        public bool IsSceneObj() { return AssetType == EAssetObjType.scene; }
-
-
-        public HashSet<AssetObj> GetCycleObjs()
-        {
-            return _CycleObjs;
-        }
-
-        public HashSet<AssetObj> GetDirectDepObjs()
-        {
-            if (_CycleDirectDepObjs == null)
-                return _OrigDirectDepObjs;
+            var cycle_files = file.GetCycleFiles();
+            if (cycle_files != null)
+            {
+                _Files = new List<AssetFile>(cycle_files.Count);
+                foreach (var p in cycle_files)
+                    _Files.Add(p);
+                _Files.Sort(AssetFile.Comparer);
+            }
             else
-                return _CycleDirectDepObjs;
+            {
+                _Files = new List<AssetFile>(1);
+                _Files.Add(file);
+            }            
         }
 
-        public void SetCycleObjs(HashSet<AssetObj> cycleObjs, HashSet<AssetObj> cycleDirectObjs)
+        public Depth GetDepth() => _Depth;
+
+        public bool IsScene()
         {
-            _CycleObjs = cycleObjs;
-            _CycleDirectDepObjs = cycleDirectObjs;
+            return _Files[0].IsScene();
         }
 
-        public void AddDirectDep(AssetObj obj)
+        public bool Contains(AssetFile obj)
         {
-            _OrigDirectDepObjs.Add(obj);
+            return _Files.Contains(obj);
+        }
+
+        public bool IsDepByOthers()
+        {
+            return _DirectReverseDepObjs.Count > 0;
+        }
+
+        public bool IsTopAsset()
+        {
+            return _DirectReverseDepObjs.Count == 0;
+        }
+
+        public string keyFilePath => _Files[0].FilePath;
+     
+
+        public IReadOnlyList<AssetFile> GetFiles()
+        {
+            return _Files;
+        }
+
+        public HashSet<AssetObj> GetDirectReverseDepAssets()
+        {
+            return _DirectReverseDepObjs;
+        }
+
+        public HashSet<AssetObj> GetDirectDepAssets()
+        {
+            return _DirectDepObjs;
+        }
+
+        public HashSet<AssetObj> GetVirtualDirectDepAssets()
+        {
+            if (_VirtualDirectDepObjs == null)
+                return _DirectDepObjs;
+            return _VirtualDirectDepObjs;
+        }
+
+        public HashSet<AssetObj> GetVirtualDirectReverseDepAssets()
+        {
+            if (_VirtualDirectReverseDepObjs == null)
+                return _DirectReverseDepObjs;
+            return _VirtualDirectReverseDepObjs;
+        }
+
+        public void GetAllDepAssets(HashSet<AssetObj> out_assets)
+        {
+            foreach (var dep in _DirectDepObjs)
+            {
+                if (out_assets.Add(dep))
+                    dep.GetAllDepAssets(out_assets);
+            }
+        }
+
+        public void GetAllVirtualDepAssets(HashSet<AssetObj> out_assets)
+        {
+            var direct = GetVirtualDirectDepAssets();
+            foreach (var dep in direct)
+            {
+                if (out_assets.Add(dep))
+                    dep.GetAllVirtualDepAssets(out_assets);
+            }
+        }
+
+        public void BreakVirtualDep(AssetObj obj)
+        {
+            if (_VirtualDirectDepObjs == null)
+            {
+                _VirtualDirectDepObjs = new HashSet<AssetObj>();
+                foreach (var p in _DirectDepObjs)
+                    _VirtualDirectDepObjs.Add(p);
+            }
+            _VirtualDirectDepObjs.Remove(obj);
+
+            if (obj._VirtualDirectReverseDepObjs == null)
+            {
+                obj._VirtualDirectReverseDepObjs = new HashSet<AssetObj>();
+                foreach (var p in obj._DirectReverseDepObjs)
+                {
+                    obj._VirtualDirectReverseDepObjs.Add(p);
+                }
+            }
+            obj._VirtualDirectReverseDepObjs.Remove(this);
         }
 
         public override int GetHashCode()
@@ -74,9 +174,48 @@ namespace FH.AssetBundleBuilder.Ed
             return Id;
         }
 
-        public override string ToString()
+        public void AddDep(AssetObj obj)
         {
-            return FilePath;
+            if (obj == this)
+                return;
+
+            _DirectDepObjs.Add(obj);
+            obj._DirectReverseDepObjs.Add(this);
+        }
+
+
+        public void CalcDepth()
+        {
+            if (_DirectReverseDepObjs.Count != 0)
+                return;
+            _Depth.SetDepth(0);
+
+            foreach (var p in _DirectDepObjs)
+            {
+                p._SetChildDepth(0 + 1);
+            }
+        }
+
+        private void _SetChildDepth(int depth)
+        {
+            if (!_Depth.SetDepth(depth))
+                return;
+
+            foreach (var p in _DirectDepObjs)
+            {
+                p._SetChildDepth(depth + 1);
+            }
+        }
+
+
+        public static readonly IComparer<AssetObj> Comparer = new ComparerImpl();
+
+        private class ComparerImpl : IComparer<AssetObj>
+        {
+            public int Compare(AssetObj x, AssetObj y)
+            {
+                return StringComparer.Ordinal.Compare(x.keyFilePath, y.keyFilePath);
+            }
         }
     }
 }

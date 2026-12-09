@@ -106,7 +106,7 @@ namespace FH.AssetBundleBuilder.Ed
     /// </summary>
     public interface IAssetDependency
     {
-        List<string> CollectDirectDeps(string path, EAssetObjType asset_type);
+        List<string> CollectDirectDeps(string path, EAssetFileType asset_type);
         string FileGuid(string path);
         void OnFinishCollect();
     }
@@ -128,7 +128,7 @@ namespace FH.AssetBundleBuilder.Ed
         /// 如果返回空: 就找下一个 Ruler
         /// 如果最终为空, 就说明不需要明确指定, 通过自动分包, 如果该资源没有被任何 其他资源引用, 最终会报错
         /// </summary>        
-        public string GetBundleName(ABBuildContext context, string asset_path, EAssetObjType asset_type, bool need_export);
+        public string GetBundleName(ABBuildContext context, string asset_path, EAssetFileType asset_type, bool need_export);
     }
     /// <summary>
     /// 4/6 ab打包前, 确定每个asset对应的ab名字
@@ -208,7 +208,7 @@ namespace FH.AssetBundleBuilder.Ed
             return ret;
         }
 
-        public virtual string GetBundleName(ABBuildContext context, string asset_path, EAssetObjType asset_type, bool need_export)
+        public virtual string GetBundleName(ABBuildContext context, string asset_path, EAssetFileType asset_type, bool need_export)
         {
             OnPreBuild(context);
             if (!_CacheDict.TryGetValue(asset_path, out var item))

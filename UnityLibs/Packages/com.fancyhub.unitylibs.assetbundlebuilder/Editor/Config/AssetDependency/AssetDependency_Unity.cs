@@ -58,18 +58,18 @@ namespace FH.AssetBundleBuilder.Ed
             return UnityEditor.AssetDatabase.AssetPathToGUID(path);
         }
 
-        public List<string> CollectDirectDeps(string asset_path, EAssetObjType asset_type)
+        public List<string> CollectDirectDeps(string asset_path, EAssetFileType asset_type)
         {
-            if (asset_type == EAssetObjType.atlas)
+            if (asset_type == EAssetFileType.atlas)
             {
                 return new List<string>();
             }
-            else if (asset_type == EAssetObjType.texture)
+            else if (asset_type == EAssetFileType.texture)
             {
                 var ret = _AtlasUtil.ProcessDependency(asset_path, false, null);
                 return ret == null ? new List<string>(0) : new List<string>(ret);
             }
-            else if (asset_type == EAssetObjType.shader)
+            else if (asset_type == EAssetFileType.shader)
             {
                 var ret = _UnityDepCollection.CollectDirectDeps(asset_path, asset_type);
                 _ShaderDeps.TryGetValue(asset_path, out var list);
