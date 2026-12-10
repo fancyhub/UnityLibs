@@ -10,8 +10,10 @@ package com.fancyhub;
 import android.app.Activity;
 import android.app.Dialog;
 import android.content.res.Configuration;
+import android.content.res.Resources;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.text.TextUtils;
 import android.util.TypedValue;
@@ -39,6 +41,7 @@ import android.os.Build;
 import android.util.Log;
 import java.io.File;
 import androidx.core.content.FileProvider;
+import androidx.core.content.res.ResourcesCompat;
 import com.unity3d.player.UnityPlayer;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -76,26 +79,24 @@ public class ShareUtil {
         return result.toArray(new String[0]);
     }
 
-    private static boolean SupportsTargetQuery(String packageIds) {
-        String[] targetPackages = SplitPackageIds(packageIds);
-        if(targetPackages.length == 0)
-            return false;
+    private static String[] SupportsTargetQuery(String[] targetPackages) {
+        ArrayList<String> supportedPackages = new ArrayList<>();
+        if(targetPackages == null || targetPackages.length == 0)
+            return new String[0];
 
         for(String targetPackage : targetPackages)
         {
-            boolean supported = false;
             for(String enabledPackage : TARGET_QUERY_PACKAGES)
             {
                 if(!enabledPackage.isEmpty() && targetPackage.equals(enabledPackage.trim()))
                 {
-                    supported = true;
+                    if(!supportedPackages.contains(targetPackage))
+                        supportedPackages.add(targetPackage);
                     break;
                 }
             }
-            if(!supported)
-                return false;
         }
-        return true;
+        return supportedPackages.toArray(new String[0]);
     }
 
     private static Activity.ScreenCaptureCallback sScreenshotCallBack;
@@ -141,13 +142,18 @@ public class ShareUtil {
     }
 
     public static void Share(String choserTitle, String contentSubject, String contentText, String contentImageFilePath, String targetAppPackageId) {
-        if(SupportsTargetQuery(targetAppPackageId))
+        // 入口处统一拆分，后续只使用规范化后的 package 数组。
+        String[] targetPackages = SplitPackageIds(targetAppPackageId);
+        String[] supportedPackages = SupportsTargetQuery(targetPackages);
+        if(supportedPackages.length > 0)
         {
-            ShareToTarget(contentSubject, contentText, contentImageFilePath, targetAppPackageId);
+            ShareToTarget(contentSubject, contentText, contentImageFilePath, supportedPackages);
         }
         else
         {
-            ShareWithChooser(choserTitle, contentSubject, contentText, contentImageFilePath, targetAppPackageId);
+            // 未配置查询权限时仍保留原来的 chooser 行为；单包名才设置 package。
+            String firstTargetPackage = targetPackages.length > 0 ? targetPackages[0] : null;
+            ShareWithChooser(choserTitle, contentSubject, contentText, contentImageFilePath, firstTargetPackage);
         }
     }
 
@@ -195,9 +201,9 @@ public class ShareUtil {
     }
 
     // 查询目标 App 的分享入口，每次自行显示选择框，不保存上次选择。
-    private static void ShareToTarget(String contentSubject, String contentText, String contentImageFilePath, String targetAppPackageId) {
+    private static void ShareToTarget(String contentSubject, String contentText, String contentImageFilePath, String[] targetPackages) {
         Activity activity = UnityPlayer.currentActivity;
-        if(activity==null || targetAppPackageId==null || targetAppPackageId.length()==0)
+        if(activity==null || targetPackages==null || targetPackages.length==0)
             return;
 
         Intent shareIntent = BuildShareIntent(
@@ -209,14 +215,6 @@ public class ShareUtil {
         if(shareIntent==null)
             return;
 
-        // 未适配的包名不依赖查询结果，交给系统分享面板处理。
-        if(!SupportsTargetQuery(targetAppPackageId))
-        {
-            ShareWithChooser(null, contentSubject, contentText, contentImageFilePath, targetAppPackageId);
-            return;
-        }
-
-        String[] targetPackages = SplitPackageIds(targetAppPackageId);
         activity.runOnUiThread(() -> {
             if(activity.isFinishing() || activity.isDestroyed())
                 return;
@@ -275,7 +273,7 @@ public class ShareUtil {
         LinearLayout row = new LinearLayout(context);
         row.setOrientation(LinearLayout.HORIZONTAL);
         // 内容不足一屏时居中；超过一屏时仍保持横向滚动。
-        row.setGravity(Gravity.CENTER);
+        row.setGravity(Gravity.TOP | Gravity.CENTER_HORIZONTAL);
         row.setPadding(Dp(context, 12), 0, Dp(context, 12), 0);
 
         TypedValue selectableBackground = new TypedValue();
@@ -294,7 +292,7 @@ public class ShareUtil {
             item.setContentDescription(label);
 
             ImageView icon = new ImageView(context);
-            icon.setImageDrawable(target.loadIcon(pm));
+            icon.setImageDrawable(LoadTargetIcon(pm, target));
             icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
             icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             item.addView(icon, new LinearLayout.LayoutParams(Dp(context, 48), Dp(context, 48)));
@@ -304,7 +302,7 @@ public class ShareUtil {
             name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
             name.setTextColor(dark ? Color.rgb(240, 240, 245) : Color.rgb(35, 35, 40));
             name.setGravity(Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-            name.setMaxLines(2);
+            name.setMaxLines(3);
             name.setEllipsize(TextUtils.TruncateAt.END);
             name.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             LinearLayout.LayoutParams nameParams = new LinearLayout.LayoutParams(
@@ -346,6 +344,29 @@ public class ShareUtil {
         });
     }
 
+    private static Drawable LoadTargetIcon(PackageManager pm, ResolveInfo target) {
+        if(target.activityInfo != null && target.activityInfo.applicationInfo != null)
+        {
+            try
+            {
+                int iconId = target.activityInfo.getIconResource();
+                if(iconId != 0)
+                {
+                    Resources resources = pm.getResourcesForApplication(
+                        target.activityInfo.applicationInfo);
+                    Drawable icon = ResourcesCompat.getDrawable(resources, iconId, null);
+                    if(icon != null)
+                        return icon;
+                }
+            }
+            catch(PackageManager.NameNotFoundException | Resources.NotFoundException ignored)
+            {
+                // 资源不可用时交给系统选择默认图标。
+            }
+        }
+        return target.loadIcon(pm);
+    }
+
     private static void StartTargetActivity(Activity activity, Intent shareIntent, ResolveInfo target) {
         Intent selectedIntent = new Intent(shareIntent);
         selectedIntent.setComponent(new ComponentName(
@@ -366,6 +387,7 @@ public class ShareUtil {
         PackageManager pm, Intent shareIntent, String[] targetPackages) {
         ArrayList<ResolveInfo> result = new ArrayList<>();
         Set<String> componentKeys = new HashSet<>();
+        Set<String> labelKeys = new HashSet<>();
 
         for(String targetPackage : targetPackages)
         {
@@ -373,13 +395,22 @@ public class ShareUtil {
             packageIntent.setPackage(targetPackage);
             List<ResolveInfo> packageTargets = pm.queryIntentActivities(
                 packageIntent, PackageManager.MATCH_DEFAULT_ONLY);
+
             for(ResolveInfo target : packageTargets)
             {
+                if(target.activityInfo == null)
+                    continue;
+
+                String label = String.valueOf(target.loadLabel(pm));
                 String key = target.activityInfo.packageName + "/" + target.activityInfo.name;
-                if(componentKeys.add(key))
+                boolean isNewComponent = componentKeys.add(key);
+                boolean isNewLabel = labelKeys.add(label);
+
+                if(isNewComponent && isNewLabel)
                     result.add(target);
             }
         }
+
         return result;
     }
 

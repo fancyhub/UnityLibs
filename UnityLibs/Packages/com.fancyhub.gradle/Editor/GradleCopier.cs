@@ -30,7 +30,11 @@ namespace FH.Gradle
             {
                 case BuildTarget.Android:
                     {
-                        CopyDir(GetResDir(), pathToBuiltProject);
+                        // 仅导出 Gradle 工程时才拷贝，直接打 APK 不需要
+                        if (EditorUserBuildSettings.exportAsGoogleAndroidProject)
+                        {
+                            CopyDir(GetResDir(), pathToBuiltProject);
+                        }
                         break;
                     }
                 case BuildTarget.iOS:
