@@ -11,9 +11,12 @@ using System.Text;
 using UnityEngine;
 using UnityEditor;
 using UnityEditor.Build.Content;
+
+#if ENABLE_SBP
 using UnityEditor.Build.Pipeline;
 using UnityEditor.Build.Pipeline.Injector;
 using UnityEditor.Build.Pipeline.Interfaces;
+#endif
 
 namespace FH.AssetBundleBuilder.Ed
 {
@@ -50,14 +53,17 @@ namespace FH.AssetBundleBuilder.Ed
             var sbp_content = context.AssetGraph.GenBundleBuildContent_SbpSimple();
 
             var sbp_param = _param.SBPParam.ToSbpParam(context.Target, context.OutputDir);
+            UnityEditor.Build.Pipeline.Utilities.ScriptableBuildPipeline.slimWriteResults = false;
             var exitCode = UnityEditor.Build.Pipeline.ContentPipeline.BuildAssetBundles(
                 sbp_param,
                 sbp_content,
-                out var buildResults,
+                out IBundleBuildResults buildResults,
                 sbp_tasks);
 
             if (exitCode != UnityEditor.Build.Pipeline.ReturnCode.Success)
                 throw new UnityEditor.Build.BuildFailedException("SBP Build Error: " + exitCode);
+
+            context.UserData.Set(BuildContextUserDataDefine.SbpBuildResult, buildResults);
 
             foreach (var p in context.AssetGraph.Bundles)
             {

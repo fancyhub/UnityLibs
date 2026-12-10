@@ -25,7 +25,7 @@ namespace FH.AssetBundleBuilder.Ed
             if (!context.IsSuit(Pipeline))
                 return null;
 
-            _graph = context.AssetGraphInput;
+            _graph = context.UserData.Get<AssetGraph>(BuildContextUserDataDefine.AssetGraphInput);
             return this;
         }
 
@@ -53,10 +53,6 @@ namespace FH.AssetBundleBuilder.Ed
             if (asset == null)
                 return ("no_guid", 0);
             return (asset.GUID,asset.FileSize);
-        }
-        
-        public void OnFinishCollect()
-        {
         }
     }
 }

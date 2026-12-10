@@ -49,6 +49,10 @@ namespace FH.AssetBundleBuilder.Ed
                 }
                 _AtlasUtil.BuildCache(atlas_dir.ToArray());
             }
+
+            context.AddCallback(EBuildStep.CollectAssetDeps, _UnityDepCache);
+            context.AddCallback(EBuildStep.CollectAssetDeps, _AssetFileSizeCache);
+            context.AddCallback(EBuildStep.UnityBuildBundles, _AssetFileSizeCache);
             return this;
         }
 

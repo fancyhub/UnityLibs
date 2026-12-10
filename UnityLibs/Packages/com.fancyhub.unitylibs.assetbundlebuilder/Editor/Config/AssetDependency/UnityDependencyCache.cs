@@ -16,7 +16,7 @@ namespace FH.AssetBundleBuilder.Ed
     /// AssetDatabase.GetDependencies 的持久化缓存。
     /// 这里只缓存 Unity 返回的直接依赖，不额外过滤资源。
     /// </summary>
-    public sealed class UnityDependencyCache
+    public sealed class UnityDependencyCache : IBuildStepCallback
     {
         // v2: 依赖存 GUID，读时通过 GUIDToAssetPath 还原当前路径，文件移动不破缓存。
         private const int CacheVersion = 2;
@@ -123,7 +123,7 @@ namespace FH.AssetBundleBuilder.Ed
             _records[assetPath] = record;
             _dirty = true;
             return currentPaths.Select(NormalizeAssetPath).ToArray();
-        }         
+        }
 
         private void Load()
         {
@@ -235,6 +235,11 @@ namespace FH.AssetBundleBuilder.Ed
                     return false;
             }
             return true;
+        }
+
+        public void OnBuildStep(EBuildStep step, ABBuildContext context)
+        {
+            Save();
         }
     }
 }

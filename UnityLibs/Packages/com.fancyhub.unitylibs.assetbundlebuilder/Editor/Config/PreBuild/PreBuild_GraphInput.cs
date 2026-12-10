@@ -26,7 +26,7 @@ namespace FH.AssetBundleBuilder.Ed
             var file_path = GraphPath.Replace("{Target}", context.Target.Ext2DirName());
 
             var graph = AssetGraph.LoadFromFile(file_path);
-            context.AssetGraphInput = graph;
+            context.UserData.Set(BuildContextUserDataDefine.AssetGraphInput, graph);
             Debug.Log($"Load Graph.json from {file_path}");
         }
     }

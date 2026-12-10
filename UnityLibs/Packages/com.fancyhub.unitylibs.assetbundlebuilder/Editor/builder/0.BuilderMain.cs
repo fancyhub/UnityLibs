@@ -31,8 +31,7 @@ namespace FH.AssetBundleBuilder.Ed
         public static ABBuildContext Build(
             AssetBundleBuilderConfig config,
             UnityEditor.BuildTarget target,
-            EBuildPipeline pipeline = EBuildPipeline.Normal,
-            System.Object userData = null)
+            EBuildPipeline pipeline = EBuildPipeline.Normal)
         {
             Debug.Log($"Build Asset Bundle With Config {AssetDatabase.GetAssetPath(config)}", config);
             ABBuildContext context = new ABBuildContext()
@@ -43,8 +42,6 @@ namespace FH.AssetBundleBuilder.Ed
                 BundleGroupPolicy = config.BundleGroupPolicy,
 
                 StartTime = DateTime.Now,
-
-                UserData = userData,
 
                 AssetGraph = null,
             };
@@ -81,7 +78,8 @@ namespace FH.AssetBundleBuilder.Ed
                 {
                     assetFileMap.AddObject(file.path, file.address, assetDep);
                 }
-                assetDep.OnFinishCollect();
+
+                context.InvokeCallbacks(EBuildStep.CollectAssetDeps);
             }
 
             //4. 收集名字

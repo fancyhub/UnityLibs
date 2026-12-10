@@ -12,7 +12,7 @@ using UnityEngine;
 
 namespace FH.AssetBundleBuilder.Ed
 {
-    public sealed class UnityAssetFileSizeCache
+    public sealed class UnityAssetFileSizeCache : IBuildStepCallback
     {
         private const int CacheVersion = 1;
 
@@ -85,6 +85,24 @@ namespace FH.AssetBundleBuilder.Ed
             }
         }
 
+        public void OnBuildStep(EBuildStep step, ABBuildContext context)
+        {
+            if (step == EBuildStep.UnityBuildBundles)
+            {
+                var build_result = context.UserData.Get(BuildContextUserDataDefine.SbpBuildResult);
+                var dict = _CreateSizeFromSbpBuildResult(build_result);
+                if (dict != null)
+                {                    
+                    foreach (var p in dict)
+                    {
+                        _records[p.Key] = p.Value;
+                    }
+                    _dirty = true;
+                }
+            }
+            Save();
+        }
+
         private void Load()
         {
             _dirty = false;
@@ -122,7 +140,61 @@ namespace FH.AssetBundleBuilder.Ed
                     $"Load asset size cache failed: {_cachePath}\n{exception.Message}");
             }
         }
+               
 
+        private static Dictionary<string, long> _CreateSizeFromSbpBuildResult(object build_result_obj)
+        {
+#if ENABLE_SBP
+            if (build_result_obj is not UnityEditor.Build.Pipeline.Interfaces.IBundleBuildResults result)
+                return null;
+
+            var sizes = new Dictionary<UnityEditor.Build.Content.ObjectIdentifier, long>();
+            var duplicates = new HashSet<UnityEditor.Build.Content.ObjectIdentifier>();
+
+            foreach (var writeResult in result.WriteResults.Values)
+            {
+                foreach (var obj in writeResult.serializedObjects)
+                {
+                    long size = checked((long)obj.header.size + (long)obj.rawData.size);
+                    if (!sizes.TryAdd(obj.serializedObject, size))
+                        duplicates.Add(obj.serializedObject);
+                }
+            }
+
+            var records = new Dictionary<string, long>();
+            foreach (var asset in result.AssetResults)
+            {
+                var objects = asset.Value.IncludedObjects;
+                if (objects == null || objects.Count == 0)
+                    continue;
+
+                long total = 0;
+                bool complete = true;
+                var visited = new HashSet<UnityEditor.Build.Content.ObjectIdentifier>();
+
+                foreach (var obj in objects)
+                {
+                    if (!visited.Add(obj))
+                        continue;
+
+                    if (duplicates.Contains(obj) || !sizes.TryGetValue(obj, out var size))
+                    {
+                        complete = false;
+                        break;
+                    }
+
+                    total = checked(total + size);
+                }
+
+                if (complete && total > 0)
+                    records[asset.Key.ToString()] = total;
+            }
+
+            return records.Count > 0 ? records : null;
+#else
+    return null;
+#endif
+        }
 
         private static class UnityAssetSizeCalculator
         {
@@ -156,7 +228,7 @@ namespace FH.AssetBundleBuilder.Ed
                         break;
                 }
 
-                return _CalcNormalFileInfoSize(asset_path, out size);       
+                return _CalcNormalFileInfoSize(asset_path, out size);
             }
 
             private static bool _CalcNormalFileInfoSize(string asset_path, out long size)

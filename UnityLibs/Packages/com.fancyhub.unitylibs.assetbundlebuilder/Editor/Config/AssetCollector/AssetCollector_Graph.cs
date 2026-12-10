@@ -22,13 +22,14 @@ namespace FH.AssetBundleBuilder.Ed
         {
             if (!context.IsSuit(Pipeline))
                 return null;
+            _graph = context.UserData.Get<AssetGraph>(BuildContextUserDataDefine.AssetGraphInput);
             return this;
         }
 
         public List<(string path, string address)> GetAllAssets(ABBuildContext context)
         {
-            List<(string path, string address)> ret = new List<(string path, string address)>();
-            foreach (var asset in context.AssetGraphInput.Assets)
+            List<(string path, string address)> ret = new List<(string path, string address)>();            
+            foreach (var asset in _graph.Assets)
             {
                 if (asset.Export)
                     ret.Add((asset.Path, asset.Address));

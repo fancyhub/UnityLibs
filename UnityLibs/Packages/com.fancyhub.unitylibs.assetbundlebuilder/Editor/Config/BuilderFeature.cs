@@ -40,23 +40,90 @@ namespace FH.AssetBundleBuilder.Ed
         BundleSize,
     }
 
+    public class ABBuildContextUserData
+    {
+        private Dictionary<string, System.Object> _Data = new();
+        public void Set(string key, System.Object value)
+        {
+            _Data[key] = value;
+        }
+
+        public System.Object Get(string key)
+        {
+            _Data.TryGetValue(key, out System.Object value);
+            return value;
+        }
+
+        public T Get<T>(string key) where T : class
+        {
+            if (!_Data.TryGetValue(key, out var v))
+                return null;
+            return (T)v;
+        }
+    }
+
+
+    public enum EBuildStep
+    {
+        CollectAssetDeps,
+        UnityBuildBundles,
+        Max,
+    }
+
+    public static class BuildContextUserDataDefine
+    {
+        public const string AssetGraphInput = "AssetGraphInput"; //AssetGraph
+
+        public const string SbpBuildResult = "SBPBuildResult"; //UnityEditor.Build.Pipeline.Interfaces.IBundleBuildResults
+    }
+
+    public interface IBuildStepCallback
+    {
+        public void OnBuildStep(EBuildStep step, ABBuildContext context);
+    }
+
     public class ABBuildContext
     {
         public BuildTarget Target;
         public EBuildPipeline Pipeline;
         public string OutputDir;
-
-        public EBundleGroupPolicy BundleGroupPolicy;        
-
-        public AssetGraph AssetGraphInput;
-
         public DateTime StartTime;
 
-        public System.Object UserData;
+        public EBundleGroupPolicy BundleGroupPolicy;
 
         // 中途的输出
         public AssetGraph AssetGraph;
 
+        public ABBuildContextUserData UserData = new ABBuildContextUserData();
+
+        private List<IBuildStepCallback>[] BuildStepCalbacks = new List<IBuildStepCallback>[(int)EBuildStep.Max];
+
+        public void AddCallback(EBuildStep step, IBuildStepCallback callback)
+        {
+            if (step < 0 || step >= EBuildStep.Max || callback == null)
+                return;
+            var list = BuildStepCalbacks[(int)step];
+            if (list == null)
+            {
+                list = new List<IBuildStepCallback>();
+                BuildStepCalbacks[(int)step] = list;
+            }
+            list.Add(callback);
+        }
+
+        public void InvokeCallbacks(EBuildStep step)
+        {
+            if (step < 0 || step >= EBuildStep.Max)
+                return;
+            var list = BuildStepCalbacks[(int)step];
+            if (list == null)
+                return;            
+            foreach(var p in list.ToArray())
+            {
+                p.OnBuildStep(step, this);
+            }
+        }
+       
 
         public bool IsSuit(EBuildPipelineMask mask)
         {
@@ -65,6 +132,8 @@ namespace FH.AssetBundleBuilder.Ed
             return (((uint)mask) & m) != 0;
         }
     }
+
+
 
     /// <summary>
     /// 1/6 ab打包前,预处理
@@ -107,8 +176,7 @@ namespace FH.AssetBundleBuilder.Ed
     public interface IAssetDependency
     {
         List<string> CollectDirectDeps(string path, EAssetFileType asset_type);
-        (string guid, long fileSize) GetFileInfo(string path, EAssetFileType file_type);
-        void OnFinishCollect();
+        (string guid, long fileSize) GetFileInfo(string path, EAssetFileType file_type);        
     }
     /// <summary>
     /// 3/6 ab打包前, 资源依赖的收集
