@@ -89,7 +89,7 @@ namespace FH.AssetBundleBuilder.Ed
         {
             if (step == EBuildStep.UnityBuildBundles)
             {
-                var build_result = context.UserData.Get<Dictionary<string, long>>(BuildContextUserDataDefine.SbpBuildResultFileSize);
+                var build_result = context.UserData.Get<Dictionary<string, long>>(BuildContextUserDataDefine.FileSizeFromBuildResult);
                 if (build_result != null)
                 {
                     foreach (var p in build_result)

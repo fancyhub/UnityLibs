@@ -176,7 +176,23 @@ MonoBehaviour:
   AssetDependency:
   - {fileID: -378453670168858969}
   BundleGroupPolicy: 2
-  BundleSplitPolicy: 0
+  BundleSpliter:
+    Android:
+      Policy: 0
+      BundleSizeInMB: 4
+      SplitNamedBundle: 1
+    IOS:
+      Policy: 0
+      BundleSizeInMB: 4
+      SplitNamedBundle: 1
+    Windows:
+      Policy: 2
+      BundleSizeInMB: 4
+      SplitNamedBundle: 1
+    OSX:
+      Policy: 0
+      BundleSizeInMB: 4
+      SplitNamedBundle: 1
   BundleRulers:
   - {fileID: 343812129609068264}
   - {fileID: 6651914230963233030}

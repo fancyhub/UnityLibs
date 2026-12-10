@@ -43,8 +43,24 @@ MonoBehaviour:
   - {fileID: 4983881432897960572}
   AssetDependency:
   - {fileID: 2032934569746753390}
-  BundleGroupPolicy: 0
-  BundleSplitPolicy: 0
+  BundleGroupPolicy: 2
+  BundleSpliter:
+    Android:
+      Policy: 2
+      BundleSizeInMB: 4
+      SplitNamedBundle: 1
+    IOS:
+      Policy: 0
+      BundleSizeInMB: 4
+      SplitNamedBundle: 1
+    Windows:
+      Policy: 2
+      BundleSizeInMB: 4
+      SplitNamedBundle: 1
+    OSX:
+      Policy: 0
+      BundleSizeInMB: 4
+      SplitNamedBundle: 1
   BundleRulers:
   - {fileID: 374382134438839763}
   TagRulers: []
@@ -151,4 +167,4 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   Enable: 1
   Pipeline: -1
-  GraphPath: ProjTemp/Build/Output/graph_failed.json
+  GraphPath: ProjTemp/Build/Output/graph_simulate.json

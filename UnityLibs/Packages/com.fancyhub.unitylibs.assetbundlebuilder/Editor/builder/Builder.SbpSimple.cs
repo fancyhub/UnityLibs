@@ -60,7 +60,7 @@ namespace FH.AssetBundleBuilder.Ed
                 throw new UnityEditor.Build.BuildFailedException("SBP Build Error: " + exitCode);
 
             var build_result = CreateAssetSizeDictFromBuildResult(buildResults);
-            context.UserData.Set(BuildContextUserDataDefine.SbpBuildResultFileSize, buildResults);
+            context.UserData.Set(BuildContextUserDataDefine.FileSizeFromBuildResult, buildResults);
 
             foreach (var p in context.AssetGraph.Bundles)
             {
