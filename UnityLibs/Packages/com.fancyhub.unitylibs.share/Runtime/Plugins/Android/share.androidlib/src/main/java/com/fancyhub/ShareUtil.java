@@ -49,6 +49,9 @@ import android.provider.MediaStore;
 import android.widget.Toast;
 import com.fancyhub.share.R;
 import com.fancyhub.share.BuildConfig;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.Set;
 
 public class ShareUtil {
     private static final String TAG = "FHShare";
@@ -57,15 +60,42 @@ public class ShareUtil {
     private static final String[] TARGET_QUERY_PACKAGES =
         BuildConfig.FH_SHARE_TARGET_PACKAGES.split(",");
 
-    private static boolean SupportsTargetQuery(String packageId) {
-        if(packageId==null)
-            return false;
-        for(String enabledPackage : TARGET_QUERY_PACKAGES)
+    // targetPackageId 支持多个包名，统一使用逗号分隔。
+    private static String[] SplitPackageIds(String packageIds) {
+        if(packageIds==null || packageIds.trim().isEmpty())
+            return new String[0];
+
+        String[] values = packageIds.split(",");
+        ArrayList<String> result = new ArrayList<>();
+        for(String value : values)
         {
-            if(!enabledPackage.isEmpty() && packageId.equals(enabledPackage))
-                return true;
+            String packageId = value.trim();
+            if(!packageId.isEmpty() && !result.contains(packageId))
+                result.add(packageId);
         }
-        return false;
+        return result.toArray(new String[0]);
+    }
+
+    private static boolean SupportsTargetQuery(String packageIds) {
+        String[] targetPackages = SplitPackageIds(packageIds);
+        if(targetPackages.length == 0)
+            return false;
+
+        for(String targetPackage : targetPackages)
+        {
+            boolean supported = false;
+            for(String enabledPackage : TARGET_QUERY_PACKAGES)
+            {
+                if(!enabledPackage.isEmpty() && targetPackage.equals(enabledPackage.trim()))
+                {
+                    supported = true;
+                    break;
+                }
+            }
+            if(!supported)
+                return false;
+        }
+        return true;
     }
 
     private static Activity.ScreenCaptureCallback sScreenshotCallBack;
@@ -136,7 +166,8 @@ public class ShareUtil {
         if(shareIntent==null)
             return;
 
-        if(targetAppPackageId!=null && targetAppPackageId.length()>0)
+        if(targetAppPackageId!=null && targetAppPackageId.length()>0 &&
+           targetAppPackageId.indexOf(',') < 0)
         {
             shareIntent.setPackage(targetAppPackageId);
 
@@ -185,14 +216,13 @@ public class ShareUtil {
             return;
         }
 
-        shareIntent.setPackage(targetAppPackageId);
+        String[] targetPackages = SplitPackageIds(targetAppPackageId);
         activity.runOnUiThread(() -> {
             if(activity.isFinishing() || activity.isDestroyed())
                 return;
 
             PackageManager pm = activity.getPackageManager();
-            List<ResolveInfo> targets = pm.queryIntentActivities(
-                shareIntent, PackageManager.MATCH_DEFAULT_ONLY);
+            List<ResolveInfo> targets = QueryTargetActivities(pm, shareIntent, targetPackages);
             if(targets.isEmpty())
             {
                 Toast.makeText(activity, R.string.fh_share_target_unavailable,
@@ -330,6 +360,27 @@ public class ShareUtil {
             Toast.makeText(activity, R.string.fh_share_target_unavailable,
                 Toast.LENGTH_SHORT).show();
         }
+    }
+
+    private static List<ResolveInfo> QueryTargetActivities(
+        PackageManager pm, Intent shareIntent, String[] targetPackages) {
+        ArrayList<ResolveInfo> result = new ArrayList<>();
+        Set<String> componentKeys = new HashSet<>();
+
+        for(String targetPackage : targetPackages)
+        {
+            Intent packageIntent = new Intent(shareIntent);
+            packageIntent.setPackage(targetPackage);
+            List<ResolveInfo> packageTargets = pm.queryIntentActivities(
+                packageIntent, PackageManager.MATCH_DEFAULT_ONLY);
+            for(ResolveInfo target : packageTargets)
+            {
+                String key = target.activityInfo.packageName + "/" + target.activityInfo.name;
+                if(componentKeys.add(key))
+                    result.add(target);
+            }
+        }
+        return result;
     }
 
     private static int Dp(Context context, int value) {

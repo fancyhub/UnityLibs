@@ -3,13 +3,36 @@ apply plugin: 'com.android.library'
 // Unity 的 .androidlib 是子模块，显式读取模块内的配置文件。
 def shareProperties = new Properties()
 file('gradle.properties').withInputStream { shareProperties.load(it) }
-// 支持宿主工程通过 gradle.properties 或 -P 覆盖默认配置；空字符串关闭所有目标查询。
-def targetPackagesValue = project.findProperty('fhShare.targetPackages')
-if (targetPackagesValue == null) {
-    targetPackagesValue = shareProperties.getProperty('fhShare.targetPackages', '')
+// 支持按 target 配置多个 package：
+// fhShare.targets=Douyin,Wechat
+// fhShareTarget.Douyin=com.example.one,com.example.two
+def getShareProperty = { String key, String defaultValue ->
+    def value = project.findProperty(key)
+    return value == null ? shareProperties.getProperty(key, defaultValue) : value.toString()
 }
-def shareTargetPackages = targetPackagesValue.toString().split(',')
+
+def targetNamesValue = getShareProperty('fhShare.targets', '')
+def targetNames = targetNamesValue.split(',')
     .collect { it.trim() }.findAll { !it.isEmpty() }.unique()
+def shareTargetPackages = []
+
+if (!targetNames.isEmpty()) {
+    targetNames.each { targetName ->
+        def packageValue = getShareProperty("fhShareTarget.${targetName}", null)
+        if (packageValue == null || packageValue.trim().isEmpty()) {
+            throw new GradleException("Missing fhShareTarget.${targetName} configuration")
+        }
+        shareTargetPackages.addAll(packageValue.split(',')
+            .collect { it.trim() }.findAll { !it.isEmpty() })
+    }
+} else {
+    // 兼容旧配置：fhShare.targetPackages=a.b.c,x.y.z
+    def legacyPackages = getShareProperty('fhShare.targetPackages', '')
+    shareTargetPackages.addAll(legacyPackages.split(',')
+        .collect { it.trim() }.findAll { !it.isEmpty() })
+}
+
+shareTargetPackages = shareTargetPackages.unique()
 shareTargetPackages.each { packageId ->
     if (!(packageId ==~ /[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)+/)) {
         throw new GradleException("Invalid fhShare.targetPackages entry: ${packageId}")

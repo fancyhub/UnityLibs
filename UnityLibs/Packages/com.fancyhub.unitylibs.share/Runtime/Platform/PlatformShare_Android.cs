@@ -71,7 +71,8 @@ namespace FH
             {
                 // 国内
                 EShareTarget.Wechat => "com.tencent.mm",
-                EShareTarget.Douyin => "com.ss.android.ugc.aweme",
+                // 抖音、抖音火山版、抖音极速版
+                EShareTarget.Douyin => "com.ss.android.ugc.aweme,com.ss.android.ugc.live,com.ss.android.ugc.aweme.lite",
                 EShareTarget.QQ => "com.tencent.mobileqq",
                 EShareTarget.Weibo => "com.sina.weibo",
                 EShareTarget.Xiaohongshu => "com.xingin.xhs",
@@ -81,7 +82,7 @@ namespace FH
                 EShareTarget.Alipay => "com.eg.android.AlipayGphone",
 
                 // 海外
-                EShareTarget.TikTok => "com.zhiliaoapp.musically",
+                EShareTarget.TikTok => "com.zhiliaoapp.musically,com.zhiliaoapp.musically.go",
                 EShareTarget.Facebook => "com.facebook.katana",
                 EShareTarget.Messenger => "com.facebook.orca",
                 EShareTarget.Instagram => "com.instagram.android",
