@@ -39,7 +39,7 @@ namespace FH.AssetBundleBuilder.Ed
         [HideInInspector] public List<BuilderAssetDependency> AssetDependency = new List<BuilderAssetDependency>();
 
         public EBundleGroupPolicy BundleGroupPolicy = EBundleGroupPolicy.Strict;
-        public EBundleSplitPolicy BundleSplitPolicy = EBundleSplitPolicy.Greedy;
+        public BundleSpliterConfig BundleSpliter = new BundleSpliterConfig();
 
         [HideInInspector] public List<BuilderBundleRuler> BundleRulers = new List<BuilderBundleRuler>();
         [HideInInspector] public List<BuilderTagRuler> TagRulers = new List<BuilderTagRuler>();
@@ -206,6 +206,62 @@ namespace FH.AssetBundleBuilder.Ed
                     ret.Add((p.Key, p.Value));
                 }
                 return ret;
+            }
+        }
+    }
+
+    [Serializable]
+    public class BundleSpliterConfig
+    {
+        [Serializable]
+        public class PlatformBundleSpliterConfig
+        {
+            public EBundleSplitPolicy Policy;
+
+            //4M一个包
+            [Min(4)]
+            public long BundleSizeInMB = 4;
+            public bool SplitNamedBundle = true;
+
+            internal IBundleSpliter CreateSpliter(ABBuildContext context)
+            {
+                switch (Policy)
+                {
+                    default:
+                        return new BundleSpliter_None();
+
+                    case EBundleSplitPolicy.None:
+                        return new BundleSpliter_None();
+
+                    case EBundleSplitPolicy.Pure:
+                        return new BundleSpliter_Pure();
+
+                    case EBundleSplitPolicy.BundleSize:
+                        return new BundleSpliter_BundleSize(SplitNamedBundle,BundleSizeInMB * 1024 * 1024);
+                }
+            }
+
+        }
+
+        public PlatformBundleSpliterConfig Android;
+        public PlatformBundleSpliterConfig IOS;
+        public PlatformBundleSpliterConfig Windows;
+        public PlatformBundleSpliterConfig OSX;
+        internal IBundleSpliter CreateSpliter(ABBuildContext context)
+        {
+            switch (context.Target)
+            {
+                case BuildTarget.Android:
+                    return Android.CreateSpliter(context);
+                case BuildTarget.iOS:
+                    return Android.CreateSpliter(context);
+                case BuildTarget.StandaloneWindows:
+                case BuildTarget.StandaloneWindows64:
+                    return Windows.CreateSpliter(context);
+                case BuildTarget.StandaloneOSX:
+                    return OSX.CreateSpliter(context);
+                default:
+                    throw new NotImplementedException($"平台 {context.Target} 未实现");
             }
         }
     }

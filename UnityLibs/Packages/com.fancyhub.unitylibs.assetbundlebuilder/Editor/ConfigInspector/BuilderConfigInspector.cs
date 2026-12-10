@@ -83,11 +83,13 @@ namespace FH.AssetBundleBuilder.Ed
 
 
             EditorGUILayout.Space(10);
-            EditorGUILayout.TextField("[Bundle Rulers]", EditorStyles.linkLabel);
-            GUIDrawerUtil.DrawHorizontalGUILine();
+            //EditorGUILayout.TextField("[Bundle Rulers]", EditorStyles.linkLabel);
+            //GUIDrawerUtil.DrawHorizontalGUILine();            
+            _BundleRulerDrawer.Draw("[Bundle Rulers]");
+            EditorGUILayout.Space(5);
             EditorGUILayout.PropertyField(serializedObject.FindProperty("BundleGroupPolicy"), true);
-            EditorGUILayout.PropertyField(serializedObject.FindProperty("BundleSplitPolicy"), true);
-            _BundleRulerDrawer.Draw(null);
+            EditorGUILayout.PropertyField(serializedObject.FindProperty("BundleSpliter"), true);
+            
 
 
 

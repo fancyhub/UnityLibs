@@ -12,7 +12,7 @@ using System.IO;
 
 namespace FH.AssetBundleBuilder.Ed
 {
-    public sealed class UnityDependencyUtil
+    public sealed class UnityDependencyFilter
     {
         private HashSet<string> _IgnoreResSet = new HashSet<string>();
         private HashSet<string> _IgnoreExtSet = new HashSet<string>()
@@ -22,11 +22,9 @@ namespace FH.AssetBundleBuilder.Ed
             ".giparams",// gi 生成的参数
         };
 
-        private AssetDependencyCache _cache;
-        public UnityDependencyUtil(AssetDependencyCache cache, List<string> ignore_res_list, List<string> ignoreExtList)
+        public UnityDependencyFilter(List<string> ignore_res_list, List<string> ignoreExtList)
         {
-            _cache = cache;
-
+            
             foreach (var p in ignore_res_list)
             {
                 _IgnoreResSet.Add(p.ToLower());
@@ -38,14 +36,7 @@ namespace FH.AssetBundleBuilder.Ed
             }
         }
 
-        public List<string> CollectDirectDeps(string asset_path, EAssetFileType asset_type)
-        {
-            if (_cache == null)
-                return _Filter(AssetDatabase.GetDependencies(asset_path, false));
-            return _Filter(_cache.GetDependencies(asset_path));
-        }
-
-        public List<string> _Filter(string[] in_data)
+        public List<string> Filter(string[] in_data)
         {
             List<string> ret = new List<string>(in_data.Length);
             foreach (var a in in_data)

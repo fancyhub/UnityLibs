@@ -41,7 +41,6 @@ namespace FH.AssetBundleBuilder.Ed
                 Pipeline = pipeline,
                 OutputDir = config.GetOutputDir(target),
                 BundleGroupPolicy = config.BundleGroupPolicy,
-                BundleSplitPolicy = config.BundleSplitPolicy,
 
                 StartTime = DateTime.Now,
 
@@ -56,7 +55,7 @@ namespace FH.AssetBundleBuilder.Ed
             int total_steps = 10;
 
             //1. 预处理
-            using (new BuilderTimer("Pre Build", cur_step++ ,total_steps))
+            using (new BuilderTimer("Pre Build", cur_step++, total_steps))
             {
                 foreach (var p in config.PreBuild)
                 {
@@ -78,10 +77,9 @@ namespace FH.AssetBundleBuilder.Ed
             using (new BuilderTimer("Collect Asset Deps", cur_step++, total_steps))
             {
                 IAssetDependency assetDep = config.GetAssetDependency(context);
-                assetFileMap.SetDepCollection(assetDep);
                 foreach (var file in fileList)
                 {
-                    assetFileMap.AddObject(file.path, file.address);
+                    assetFileMap.AddObject(file.path, file.address, assetDep);
                 }
                 assetDep.OnFinishCollect();
             }
@@ -113,11 +111,12 @@ namespace FH.AssetBundleBuilder.Ed
             BundleNodeMap bundleMap = new BundleNodeMap(assetObjMap);
             using (new BuilderTimer("Group Bundles", cur_step++, total_steps))
             {
+                IBundleSpliter spliter = config.BundleSpliter.CreateSpliter(context);
                 try
                 {
-                    bundleMap.BuildGroup(context);
+                    bundleMap.BuildGroup(context, spliter);
 
-                    bundleMap.FinalCheck(); 
+                    bundleMap.FinalCheck();
                 }
                 catch (Exception ex)
                 {

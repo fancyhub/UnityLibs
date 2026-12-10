@@ -18,7 +18,7 @@ namespace FH.AssetBundleBuilder.Ed
     /// 解决 SpriteLoader的问题, 让Sprite 反向依赖Atlas
     /// 这样 加载 Sprite所在的bundle的时候, 也需要加载对应的Atlas的bundle, 当所有依赖atlas的bundle卸载之后, 对应的atlas也会自动卸载
     /// </summary>
-    public sealed class AtlasDependencyUtil
+    public sealed class UnityAtlasDependencyUtil
     {
         private class InnerData
         {

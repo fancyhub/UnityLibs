@@ -9,24 +9,7 @@ using System.Collections.Generic;
 
 
 namespace FH.AssetBundleBuilder.Ed
-{
-    internal interface IBundleSpliter
-    {
-        void Split(BundleNodeMap nodeMap);
-        void Split(HashSet<BundleNode> nodes);
-    }
-
-    internal class BundleSpliter_Greed : IBundleSpliter
-    {
-        public void Split(BundleNodeMap nodeMap)
-        {
-        }
-
-        public void Split(HashSet<BundleNode> nodes)
-        {
-        }
-    }
-
+{ 
     internal class BundleSpliter_Pure : IBundleSpliter
     {
         public void Split(BundleNodeMap nodeMap)

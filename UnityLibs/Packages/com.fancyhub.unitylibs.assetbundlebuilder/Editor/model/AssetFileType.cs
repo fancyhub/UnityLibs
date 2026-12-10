@@ -17,7 +17,9 @@ namespace FH.AssetBundleBuilder.Ed
     {
         none = 0,
 
-        gameobject = 1,
+        prefab = 1,
+        fbx,
+
         text,
 
         /// <summary>
@@ -108,9 +110,9 @@ namespace FH.AssetBundleBuilder.Ed
     {
         private static Dictionary<string, EAssetFileType> _dict = new Dictionary<string, EAssetFileType>()
         {
-            {".prefab", EAssetFileType.gameobject },
-            {".fbx", EAssetFileType.gameobject },
-            {".obj", EAssetFileType.gameobject },
+            {".prefab", EAssetFileType.prefab },
+            {".fbx", EAssetFileType.fbx },
+            {".obj", EAssetFileType.prefab },
 
             {".mask", EAssetFileType.anim_mask },
 

@@ -23,40 +23,41 @@ namespace FH.AssetBundleBuilder.Ed
         public List<string> IngoreExtList = new List<string>() { ".dll", ".cs" };
         public AssetPath<UnityEditor.DefaultAsset>[] AtlasDirs = new AssetPath<UnityEditor.DefaultAsset>[0];
 
-        public UnityDependencyUtil _UnityDepCollection;
-        private AssetDependencyCache _UnityDepCache;
-        public AtlasDependencyUtil _AtlasUtil;
-        public Dictionary<string, List<string>> _ShaderDeps;
+        private UnityDependencyFilter _Filter;
+        private UnityDependencyCache _UnityDepCache;
+        private UnityAtlasDependencyUtil _AtlasUtil;
+        private UnityShaderDependencyUtil _ShaderUtil;
+        private UnityAssetFileSizeCache _AssetFileSizeCache;
 
 
         public override IAssetDependency GetAssetDependency(ABBuildContext context)
         {
             if (!context.IsSuit(BuildPipeline))
                 return null;
+            _Filter = new UnityDependencyFilter(IgnoreAssetPathList, IngoreExtList);
 
-            _UnityDepCache = AssetDependencyCache.Create();
-            _UnityDepCollection = new UnityDependencyUtil(_UnityDepCache, IgnoreAssetPathList, IngoreExtList);
+            _UnityDepCache = UnityDependencyCache.Create();
+            _ShaderUtil = new UnityShaderDependencyUtil();
+            _AtlasUtil = new UnityAtlasDependencyUtil();
+            _AssetFileSizeCache = UnityAssetFileSizeCache.Create();
 
-            _AtlasUtil = new AtlasDependencyUtil();
-            List<string> atlas_dir = new List<string>();
-            foreach (var p in AtlasDirs)
             {
-                atlas_dir.Add(p.Path);
+                List<string> atlas_dir = new List<string>();
+                foreach (var p in AtlasDirs)
+                {
+                    atlas_dir.Add(p.Path);
+                }
+                _AtlasUtil.BuildCache(atlas_dir.ToArray());
             }
-            _AtlasUtil.BuildCache(atlas_dir.ToArray());
-
-            var config = ShaderDBAsset.Load();
-            if (config == null)
-                _ShaderDeps = new Dictionary<string, List<string>>();
-            else
-                _ShaderDeps = config.EdGetShaderMaterialDict();
             return this;
         }
 
-        public string FileGuid(string path)
+        public (string guid, long fileSize) GetFileInfo(string path, EAssetFileType file_type)
         {
-            return UnityEditor.AssetDatabase.AssetPathToGUID(path);
-        }
+            string guid = UnityEditor.AssetDatabase.AssetPathToGUID(path);
+            long size = _AssetFileSizeCache.GetFileSize(path,guid,file_type);
+            return (guid, size);
+        }        
 
         public List<string> CollectDirectDeps(string asset_path, EAssetFileType asset_type)
         {
@@ -69,23 +70,22 @@ namespace FH.AssetBundleBuilder.Ed
                 var ret = _AtlasUtil.ProcessDependency(asset_path, false, null);
                 return ret == null ? new List<string>(0) : new List<string>(ret);
             }
-            else if (asset_type == EAssetFileType.shader)
-            {
-                var ret = _UnityDepCollection.CollectDirectDeps(asset_path, asset_type);
-                _ShaderDeps.TryGetValue(asset_path, out var list);
-                if (list != null)
-                    ret.AddRange(list);
-                return ret;
-            }
             else
             {
-                return _UnityDepCollection.CollectDirectDeps(asset_path, asset_type);
+                var ret = _Filter.Filter(_UnityDepCache.GetDependencies(asset_path));
+                if (asset_type == EAssetFileType.shader)
+                {
+                    //把临时生成的material和他放在一起
+                    _ShaderUtil.Process(asset_path, ret);
+                }
+                return ret;
             }
         }
 
         public void OnFinishCollect()
         {
             _UnityDepCache.Save();
+            _AssetFileSizeCache.Save();
         }
     }
 }

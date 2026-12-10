@@ -35,9 +35,10 @@ namespace FH.AssetBundleBuilder.Ed
 
     public enum EBundleSplitPolicy
     {
-        Greedy,
+        None,
         Pure,
-    }    
+        BundleSize,
+    }
 
     public class ABBuildContext
     {
@@ -45,8 +46,7 @@ namespace FH.AssetBundleBuilder.Ed
         public EBuildPipeline Pipeline;
         public string OutputDir;
 
-        public EBundleGroupPolicy BundleGroupPolicy;
-        public EBundleSplitPolicy BundleSplitPolicy;
+        public EBundleGroupPolicy BundleGroupPolicy;        
 
         public AssetGraph AssetGraphInput;
 
@@ -107,7 +107,7 @@ namespace FH.AssetBundleBuilder.Ed
     public interface IAssetDependency
     {
         List<string> CollectDirectDeps(string path, EAssetFileType asset_type);
-        string FileGuid(string path);
+        (string guid, long fileSize) GetFileInfo(string path, EAssetFileType file_type);
         void OnFinishCollect();
     }
     /// <summary>

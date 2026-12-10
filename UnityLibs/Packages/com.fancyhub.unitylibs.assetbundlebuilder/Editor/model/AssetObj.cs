@@ -33,6 +33,7 @@ namespace FH.AssetBundleBuilder.Ed
         }
         public static int C_ID_GEN = 100000;
         public readonly int Id;
+        public readonly long FileSize;
         private Depth _Depth = Depth.Create();
 
         private List<AssetFile> _Files;
@@ -64,15 +65,21 @@ namespace FH.AssetBundleBuilder.Ed
             if (cycle_files != null)
             {
                 _Files = new List<AssetFile>(cycle_files.Count);
+                FileSize = 0;
                 foreach (var p in cycle_files)
+                {
                     _Files.Add(p);
+                    FileSize += p.FileSize;
+                }
                 _Files.Sort(AssetFile.Comparer);
+
             }
             else
             {
                 _Files = new List<AssetFile>(1);
                 _Files.Add(file);
-            }            
+                FileSize = file.FileSize;
+            }
         }
 
         public Depth GetDepth() => _Depth;
@@ -98,7 +105,7 @@ namespace FH.AssetBundleBuilder.Ed
         }
 
         public string keyFilePath => _Files[0].FilePath;
-     
+
 
         public IReadOnlyList<AssetFile> GetFiles()
         {

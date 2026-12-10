@@ -20,6 +20,7 @@ namespace FH.AssetBundleBuilder.Ed
         public readonly string FilePath = null;
         public readonly string GUID = null;
         public readonly EAssetFileType FileType;
+        public readonly long FileSize; //预估的
 
         public bool NeedExport = false;
         public string AddressName = null;
@@ -34,12 +35,13 @@ namespace FH.AssetBundleBuilder.Ed
 
         private HashSet<AssetFile> _OrigDirectDepFiles = new HashSet<AssetFile>(); //本身的直接依赖
 
-        public AssetFile(string path, string guid)
+        public AssetFile(string path, string guid, EAssetFileType file_type, long fileSize)
         {
             FilePath = path;
             GUID = guid;
             Id = ++C_ID_GEN;
-            FileType = AssetFileType.GetFileType(path);
+            FileType = file_type;
+            FileSize = fileSize;
         }
 
         public bool IsScene() { return FileType == EAssetFileType.scene; }
@@ -79,7 +81,7 @@ namespace FH.AssetBundleBuilder.Ed
             return FilePath;
         }
 
-        public static readonly IComparer<AssetFile> Comparer  = new ComparerImpl();
+        public static readonly IComparer<AssetFile> Comparer = new ComparerImpl();
 
         private class ComparerImpl : IComparer<AssetFile>
         {
@@ -87,6 +89,6 @@ namespace FH.AssetBundleBuilder.Ed
             {
                 return StringComparer.Ordinal.Compare(x.FilePath, y.FilePath);
             }
-        }         
+        }
     }
 }

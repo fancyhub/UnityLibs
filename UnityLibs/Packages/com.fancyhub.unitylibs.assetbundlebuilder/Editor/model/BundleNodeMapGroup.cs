@@ -14,28 +14,15 @@ namespace FH.AssetBundleBuilder.Ed
 
     internal partial class BundleNodeMap
     {
-        public void BuildGroup(ABBuildContext context)
+        public void BuildGroup(ABBuildContext context,IBundleSpliter spliter)
         {
             var bundleNames = BuildGroupStep1_PreProcess(_asset_obj_map);
             BuildGroupStep2_BuildTop(bundleNames);
 
-            IBundleSpliter spliter = _CreateSpliter(context);
             BuildGroupStep3_BuildOthers(bundleNames, context.BundleGroupPolicy, spliter);
 
 
             RebuildNodeDeps();
-        }
-
-        private static IBundleSpliter _CreateSpliter(ABBuildContext context)
-        {
-            IBundleSpliter spliter = new BundleSpliter_Greed();
-            switch (context.BundleSplitPolicy)
-            {
-                case EBundleSplitPolicy.Pure:
-                    spliter = new BundleSpliter_Pure();
-                    break;
-            }
-            return spliter;
         }         
     }
 }

@@ -124,6 +124,7 @@ namespace FH
         {
             out_list.Clear();
             S_TempSet.Clear();
+            S_TempSet.Add(index); //先把自己加进去, 放在获得的依赖包含自己
 
             foreach (var p in BundleList[index].GetDeps())
             {
@@ -144,8 +145,8 @@ namespace FH
 
                 foreach (var p in BundleList[index].GetDeps())
                 {
-                    if (S_TempSet.Add(p))
-                        out_list.Add(p);
+                    if (S_TempSet.Add(p))                    
+                        out_list.Add(p);                    
                 }
             }
         }

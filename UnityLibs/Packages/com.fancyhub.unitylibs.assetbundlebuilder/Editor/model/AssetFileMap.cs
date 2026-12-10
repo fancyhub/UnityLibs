@@ -15,7 +15,6 @@ namespace FH.AssetBundleBuilder.Ed
     /// </summary>
     public class AssetFileMap
     {
-        private IAssetDependency _bundle_collection;
         public bool _has_error_flag = false;
         private Dictionary<string, AssetFile> _files_dict;
         private AssetFileCycleDepProcessor _cycle_dep;
@@ -26,12 +25,7 @@ namespace FH.AssetBundleBuilder.Ed
             _cycle_dep = new AssetFileCycleDepProcessor();
         }
 
-        public void SetDepCollection(IAssetDependency collection)
-        {
-            _bundle_collection = collection;
-        }
-
-        public AssetFile AddObject(string path, string address_name = null)
+        public AssetFile AddObject(string path, string address_name, IAssetDependency asset_dependency)
         {
             if (string.IsNullOrEmpty(path))
                 return null;
@@ -47,7 +41,7 @@ namespace FH.AssetBundleBuilder.Ed
             }
 
             _cycle_dep.Clear();
-            obj = _CreateAssetObject(path, _cycle_dep);
+            obj = _CreateAssetObject(path, _cycle_dep, asset_dependency);
             if (null == obj)
                 return obj;
 
@@ -83,18 +77,19 @@ namespace FH.AssetBundleBuilder.Ed
             }
             return ret;
         }
-        
+
 
         public IReadOnlyCollection<KeyValuePair<string, AssetFile>> GetAllFiles()
         {
             return _files_dict;
-        } 
- 
-        private AssetFile _CreateAssetObject(string path, AssetFileCycleDepProcessor cycle_dep)
-        { 
-            AssetFile ret_obj = new AssetFile(path, _bundle_collection.FileGuid(path));
-            {
+        }
 
+        private AssetFile _CreateAssetObject(string path, AssetFileCycleDepProcessor cycle_dep, IAssetDependency asset_dependency)
+        {
+            var file_type = AssetFileType.GetFileType(path);
+            var (guid,file_size) = asset_dependency.GetFileInfo(path,file_type);
+            AssetFile ret_obj = new AssetFile(path, guid, file_type, file_size);
+            {
                 _files_dict.Add(path, ret_obj);
                 cycle_dep.Add(ret_obj);
 
@@ -105,7 +100,7 @@ namespace FH.AssetBundleBuilder.Ed
             }
 
 
-            List<string> deps_paths = _bundle_collection.CollectDirectDeps(ret_obj.FilePath, ret_obj.FileType);
+            List<string> deps_paths = asset_dependency.CollectDirectDeps(ret_obj.FilePath, ret_obj.FileType);
             foreach (string dep_path in deps_paths)
             {
                 if (dep_path == null)
@@ -125,7 +120,7 @@ namespace FH.AssetBundleBuilder.Ed
                 AssetFile dep_obj = FindObject(dep_path);
                 if (dep_obj == null)
                 {
-                    dep_obj = _CreateAssetObject(dep_path, cycle_dep);
+                    dep_obj = _CreateAssetObject(dep_path, cycle_dep, asset_dependency);
                     if (dep_obj == null)
                     {
                         BuilderLog.Warning("依赖文件创建失败:{0} 依赖的 {1} ", path, dep_path);
@@ -149,7 +144,7 @@ namespace FH.AssetBundleBuilder.Ed
             public void Clear()
             {
                 _file_list.Clear();
-            }             
+            }
 
             public void Add(AssetFile obj)
             {
@@ -247,7 +242,7 @@ namespace FH.AssetBundleBuilder.Ed
             }
         }
 
-         
+
         #endregion
 
     }

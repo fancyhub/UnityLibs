@@ -16,7 +16,7 @@ namespace FH.AssetBundleBuilder.Ed
     /// AssetDatabase.GetDependencies 的持久化缓存。
     /// 这里只缓存 Unity 返回的直接依赖，不额外过滤资源。
     /// </summary>
-    public sealed class AssetDependencyCache
+    public sealed class UnityDependencyCache
     {
         // v2: 依赖存 GUID，读时通过 GUIDToAssetPath 还原当前路径，文件移动不破缓存。
         private const int CacheVersion = 2;
@@ -34,7 +34,7 @@ namespace FH.AssetBundleBuilder.Ed
             new Dictionary<string, Record>(StringComparer.Ordinal);
         private bool _dirty;
 
-        private AssetDependencyCache(string cachePath)
+        private UnityDependencyCache(string cachePath)
         {
             _cachePath = Path.GetFullPath(cachePath.Replace('/', Path.DirectorySeparatorChar));
         }
@@ -43,9 +43,9 @@ namespace FH.AssetBundleBuilder.Ed
         /// 创建依赖缓存。
         /// 依赖会在 GetDependencies 调用时按需搜集。
         /// </summary>
-        public static AssetDependencyCache Create(string cachePath = DefaultCachePath)
+        public static UnityDependencyCache Create(string cachePath = DefaultCachePath)
         {
-            var cache = new AssetDependencyCache(cachePath);
+            var cache = new UnityDependencyCache(cachePath);
             cache.Load();
             return cache;
         }

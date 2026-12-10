@@ -33,7 +33,6 @@ namespace FH.AssetBundleBuilder.Ed
         {
             var asset = _graph.FindAsset(asset_path);
 
-
             if (asset == null || asset.Deps == null || asset.Deps.Length == 0)
                 return new List<string>();
 
@@ -45,18 +44,17 @@ namespace FH.AssetBundleBuilder.Ed
             return deps;
         }
 
-        public string FileGuid(string path)
+        public (string guid, long fileSize) GetFileInfo(string path, EAssetFileType file_type)
         {
             if (path == null)
-                return "no_guid";
+                return ("no_guid",0);
 
             var asset = _graph.FindAsset(path);
             if (asset == null)
-                return "no_guid";
-            return asset.GUID;
+                return ("no_guid", 0);
+            return (asset.GUID,asset.FileSize);
         }
-
-
+        
         public void OnFinishCollect()
         {
         }

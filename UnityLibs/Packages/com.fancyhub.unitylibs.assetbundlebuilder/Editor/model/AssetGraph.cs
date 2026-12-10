@@ -34,6 +34,7 @@ namespace FH.AssetBundleBuilder.Ed
             public string GUID;
             public int[] Deps;
             public string BundleName;
+            public long FileSize;
 
             public string GetAddressableName()
             {
@@ -114,7 +115,6 @@ namespace FH.AssetBundleBuilder.Ed
 
             //1. 建立Asset索引
             {
-
                 foreach (var p in asset_files)
                 {
                     var asset = new Asset()
@@ -124,6 +124,7 @@ namespace FH.AssetBundleBuilder.Ed
                         Address = p.Value.AddressName,
                         GUID = p.Value.GUID,
                         BundleName = p.Value.NamedBundleName,
+                        FileSize = p.Value.FileSize,
                     };
                     asset_dict.Add(asset.Path, asset);
                     assets_list.Add(asset);

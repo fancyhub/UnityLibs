@@ -19,7 +19,7 @@ namespace FH.AssetBundleBuilder.Ed
             builder.Build();
 
             spliter.Split(this);
-            builder.RebuildAndCheckVirtualDeps();
+            new NamedGroupBuilder(this, assetBundleNames, policy).RebuildAndCheckVirtualDeps();
         }
 
         private readonly struct AssetGroupEdge : IEquatable<AssetGroupEdge>
