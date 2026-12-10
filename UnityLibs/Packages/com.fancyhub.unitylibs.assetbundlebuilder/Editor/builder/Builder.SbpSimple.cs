@@ -59,7 +59,8 @@ namespace FH.AssetBundleBuilder.Ed
             if (exitCode != UnityEditor.Build.Pipeline.ReturnCode.Success)
                 throw new UnityEditor.Build.BuildFailedException("SBP Build Error: " + exitCode);
 
-            context.UserData.Set(BuildContextUserDataDefine.SbpBuildResult, buildResults);
+            var build_result = CreateAssetSizeDictFromBuildResult(buildResults);
+            context.UserData.Set(BuildContextUserDataDefine.SbpBuildResultFileSize, buildResults);
 
             foreach (var p in context.AssetGraph.Bundles)
             {
@@ -69,13 +70,71 @@ namespace FH.AssetBundleBuilder.Ed
                     p.FileHash = FileUtil.CalcFileHash(path);
                 }
             }
+            context.AssetGraph.UpdateAssetSizeFromBuildResult(build_result);
 
+        }
+
+        public static Dictionary<string, long> CreateAssetSizeDictFromBuildResult(UnityEditor.Build.Pipeline.Interfaces.IBundleBuildResults result)
+        {
+
+            var sizes = new Dictionary<UnityEditor.Build.Content.ObjectIdentifier, long>();
+            var duplicates = new HashSet<UnityEditor.Build.Content.ObjectIdentifier>();
+
+            foreach (var writeResult in result.WriteResults.Values)
+            {
+                foreach (var obj in writeResult.serializedObjects)
+                {
+                    long size = checked((long)obj.header.size + (long)obj.rawData.size);
+                    if (!sizes.TryAdd(obj.serializedObject, size))
+                        duplicates.Add(obj.serializedObject);
+                }
+            }
+
+            var records = new Dictionary<string, long>();
+            foreach (var asset in result.AssetResults)
+            {
+                var objects = asset.Value.IncludedObjects;
+                if (objects == null || objects.Count == 0)
+                    continue;
+
+                long total = 0;
+                bool complete = true;
+                var visited = new HashSet<UnityEditor.Build.Content.ObjectIdentifier>();
+
+                foreach (var obj in objects)
+                {
+                    if (!visited.Add(obj))
+                        continue;
+
+                    if (duplicates.Contains(obj) || !sizes.TryGetValue(obj, out var size))
+                    {
+                        complete = false;
+                        break;
+                    }
+
+                    total = checked(total + size);
+                }
+
+                if (complete && total > 0)
+                    records[asset.Key.ToString()] = total;
+            }
+
+            return records.Count > 0 ? records : null;
         }
     }
 
 
     public partial class AssetGraph
     {
+        internal void UpdateAssetSizeFromBuildResult(Dictionary<string, long> asset_size)
+        {
+            foreach (var p in Assets)
+            {
+                if (asset_size.TryGetValue(p.GUID, out var size))
+                    p.FileSize = size;
+            }
+        }
+
         internal UnityEditor.Build.Pipeline.Interfaces.IBundleBuildContent GenBundleBuildContent_SbpSimple()
         {
             if (Bundles.Count == 0)

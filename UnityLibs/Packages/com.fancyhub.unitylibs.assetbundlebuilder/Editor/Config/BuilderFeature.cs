@@ -74,7 +74,7 @@ namespace FH.AssetBundleBuilder.Ed
     {
         public const string AssetGraphInput = "AssetGraphInput"; //AssetGraph
 
-        public const string SbpBuildResult = "SBPBuildResult"; //UnityEditor.Build.Pipeline.Interfaces.IBundleBuildResults
+        public const string SbpBuildResultFileSize = "SbpBuildResultFileSize"; //Dictoray<string guid, long size>
     }
 
     public interface IBuildStepCallback

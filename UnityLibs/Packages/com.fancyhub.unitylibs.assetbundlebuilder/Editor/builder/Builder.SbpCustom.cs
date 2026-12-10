@@ -63,7 +63,8 @@ namespace FH.AssetBundleBuilder.Ed
             if (exitCode != UnityEditor.Build.Pipeline.ReturnCode.Success)
                 throw new UnityEditor.Build.BuildFailedException("SBP Build Error: " + exitCode);
 
-            context.UserData.Set(BuildContextUserDataDefine.SbpBuildResult, buildResults);
+            var build_result = BundleBuilderSbpSimple.CreateAssetSizeDictFromBuildResult(buildResults);
+            context.UserData.Set(BuildContextUserDataDefine.SbpBuildResultFileSize, build_result);
 
             foreach (var p in context.AssetGraph.Bundles)
             {
@@ -71,6 +72,7 @@ namespace FH.AssetBundleBuilder.Ed
                 if (System.IO.File.Exists(path))
                     p.FileHash = FileUtil.CalcFileHash(path);
             }
+            context.AssetGraph.UpdateAssetSizeFromBuildResult(build_result);
 
         }
 
