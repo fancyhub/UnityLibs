@@ -7,7 +7,7 @@ namespace FH
     [Serializable]
     public class SnapShot
     {
-        public int FrameCount;
+        public int FrameIndex;
         public string Error;
         public List<ResSnapShotItem> ResItems = new();
         public List<BundleSnapshotItem> BundleItems = new();
@@ -53,17 +53,23 @@ namespace FH
             DebugConnectionServer.Register(DebugKeyEditor2Player, _OnHandleEditorMessage);
         }
 
+        public static SnapShot SnapShotData(bool includeManifest)
+        {
+            SnapShot snapshot = new SnapShot();
+            snapshot.FrameIndex = Time.frameCount;
+            ResMgr.Snapshot(ref snapshot.ResItems);
+            BundleMgr.Snapshot(ref snapshot.BundleItems);
+            if (includeManifest)
+                snapshot.BundleManifest = BundleMgr.GetBundleManifest();
+            return snapshot;
+        }
+
         private void _OnHandleEditorMessage(DebugConnectionMessageEventArgs args)
         {
             try
             {
                 SnapShotRequest request = SnapShotRequest.DeserializeFromBytes(args.Data);
-                SnapShot snapshot = new SnapShot();
-                snapshot.FrameCount = Time.frameCount;
-                ResMgr.Snapshot(ref snapshot.ResItems);
-                BundleMgr.Snapshot(ref snapshot.BundleItems);
-                if (request.IncludeBundleManifest)
-                    snapshot.BundleManifest = BundleMgr.GetBundleManifest();
+                var snapshot = SnapShotData(request.IncludeBundleManifest);
 
                 PrepareForSerialization(snapshot);
                 DebugConnectionServer.SendTo(args.ConnectionId, DebugKeyPlayer2Editor, SerializeForSend(snapshot));
@@ -123,7 +129,7 @@ namespace FH
         {
             SnapShot snapshot = new SnapShot
             {
-                FrameCount = Time.frameCount,
+                FrameIndex = Time.frameCount,
                 Error = error,
             };
 

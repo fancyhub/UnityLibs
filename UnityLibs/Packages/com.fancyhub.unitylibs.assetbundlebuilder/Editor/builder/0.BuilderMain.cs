@@ -157,6 +157,8 @@ namespace FH.AssetBundleBuilder.Ed
                 FileUtil.CreateDir(context.OutputDir);
                 IBundleBuilder bundleBuilder = config.BundleBuilder.CreateBuilder(context);
                 bundleBuilder.Build(context);
+
+                context.InvokeCallbacks(EBuildStep.UnityBuildBundles);
             }
 
 

@@ -51,8 +51,8 @@ namespace FH.AssetBundleBuilder.Ed
             _loadView = new AssetGraphLoadSimulationView(Repaint);
             _reverseView = new AssetGraphReverseDependencyView(Repaint);
             _graphPath = EditorPrefs.GetString(CGraphPathKey, string.Empty);
-            if (!string.IsNullOrEmpty(_graphPath) && File.Exists(_graphPath))
-                LoadGraph(_graphPath);
+            //if (!string.IsNullOrEmpty(_graphPath) && File.Exists(_graphPath))
+            //    LoadGraph(_graphPath);
         }
 
         private void OnGUI()
