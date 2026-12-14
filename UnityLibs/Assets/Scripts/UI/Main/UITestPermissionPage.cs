@@ -51,8 +51,7 @@ namespace Game
 
         public IListViewSyncerViewer<PerissmionItem> _ItemPageCreator()
         {
-            var openInfo = FH.UI.PageOpenInfo.CreateDefaultSubPage(BaseView._ScrollView.content, ResHolder);
-            var ret= OpenChildPage<UITestPermissionItemPage>(openInfo);
+            var ret= OpenChildPage<UITestPermissionItemPage>(BaseView._ScrollView.content);
             return ret;
         }
 

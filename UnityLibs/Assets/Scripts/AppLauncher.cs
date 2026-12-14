@@ -81,7 +81,7 @@ namespace Game
         public override void OnSceneEnter(FH.UI.IUIScene lastScene)
         {
             NoticeApi.Init();
-            this.OpenUI<UIMainPage>(uiTagRule: FH.UI.EUITagRuleType.Main);
+            this.OpenUI<UIMainPage>(uiTagRule: FH.UI.EUITagRuleType.MainPage);
         }
 
         public override void OnUpdate()
@@ -98,30 +98,39 @@ namespace Game
         public override void OnSceneEnter(IUIScene lastScene)
         {
             _Scene = FH.SceneMgr.LoadScene(CScenePath, UnityEngine.SceneManagement.LoadSceneMode.Single);
-            this.OpenUI<UI3DSceneMainPage>(uiTagRule: EUITagRuleType.Main);
+            this.OpenUI<UI3DSceneMainPage>(uiTagRule: EUITagRuleType.MainPage);
             _ResHolder = ResMgr.CreateHolder(false, false).CPtr();
 
-            FH.UI.UIMgr.TagMgr?.Register(this, EUITagRuleType.ThreeDScene);
+            FH.UI.UIMgr.TagMgr?.Register(this, EUITagRuleType.Scene);
         }
 
         private Camera _MainCamera;
         private int _OrigCullMask;
+        private bool _TagVisible = true;
 
         void IUITagPage.SetTagVisible(bool visible)
+        {
+            if (visible == _TagVisible)
+                return;
+            _TagVisible = visible;
+
+            _Refresh3DSceneTagVisbile();
+        }
+
+        private void _Refresh3DSceneTagVisbile()
         {
             if (_MainCamera == null)
             {
                 _MainCamera = Camera.main;
                 if (_MainCamera != null)
                 {
-                    _OrigCullMask= _MainCamera.cullingMask;
+                    _OrigCullMask = _MainCamera.cullingMask;
                 }
             }
 
             if (_MainCamera == null)
                 return;
-
-            _MainCamera.cullingMask = visible? _OrigCullMask:0;            
+            _MainCamera.cullingMask = _TagVisible ? _OrigCullMask : 0;
         }
 
         private bool _Inited = false;
@@ -130,7 +139,9 @@ namespace Game
             if (_Scene.IsDone && !_Inited)
             {
                 _Inited = true;
-                var obj = _ResHolder.Val?.Create("Assets/Res/TestAB/TestCharAB.prefab");
+                _Refresh3DSceneTagVisbile();
+
+                var obj = _ResHolder.Val?.Create("Assets/Res/TestAB/TestSbpCustom.prefab");
                 if (obj != null)
                 {
                     obj.transform.SetParent(_Scene.SceneRoot);

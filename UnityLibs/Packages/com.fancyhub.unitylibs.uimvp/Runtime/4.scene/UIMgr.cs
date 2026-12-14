@@ -19,21 +19,7 @@ namespace FH.UI
 
             ResHolder = null,
         };
-
-        public static PageOpenInfo CreateDefaultSubPage(RectTransform parent, IResHolder resHolder)
-        {
-            return new PageOpenInfo()
-            {
-                GroupChannel = EUIPageGroupChannel.None,
-                GroupUniquePage = false,
-                AddToScene = false,
-
-                ParentInfo = UIViewParentInfo.Create(parent),
-
-                UITagRule = EUITagRuleType.None,
-                ResHolder = resHolder,
-            };
-        }
+         
 
         public EUIPageGroupChannel GroupChannel;
         public bool GroupUniquePage;
@@ -99,9 +85,10 @@ namespace FH.UI
         {
             List<UITagRuleItem> tagItems = new List<UITagRuleItem>()
                 {
-                    new UITagRuleItem(EUITagRuleType.ThreeDScene, EUITag.BG, BitEnum64<EUITag>.Zero),
-                    new UITagRuleItem(EUITagRuleType.FullScreenPage,BitEnum64<EUITag>.Zero,new BitEnum64<EUITag>(EUITag.BG)),
-                    new UITagRuleItem(EUITagRuleType.Dialog,BitEnum64<EUITag>.Zero,BitEnum64<EUITag>.Zero),
+                    new UITagRuleItem(EUITagRuleType.Scene,             EUITag.Scene,           BitEnum64<EUITag>.Zero),
+                    new UITagRuleItem(EUITagRuleType.MainPage,          EUITag.MainPage,        BitEnum64<EUITag>.Zero),
+                    new UITagRuleItem(EUITagRuleType.FullScreenPage,    EUITag.FullScreen,      new BitEnum64<EUITag>(EUITag.Scene,EUITag.MainPage)),
+                    new UITagRuleItem(EUITagRuleType.Dialog,            EUITag.Dialog,          BitEnum64<EUITag>.Zero),
                 };
             return new UIPageTagMgr(tagItems);
         }
@@ -141,16 +128,24 @@ namespace FH.UI
             if (_ == null)
                 return null;
 
-            T ret = new T();
 
-            ret.SetGroupPageInfo(_._GroupMgr, pageOpenInfo.GroupChannel);
-            ret.SetTagInfo(_._TagMgr, pageOpenInfo.UITagRule);
-            ret.SetUIScenePageInfo(_, pageOpenInfo.AddToScene);
-            ret.SetLayerViewInfo(_._ViewLayerMgr, pageOpenInfo.ParentInfo);
+            T ret = null;
+            if (pageOpenInfo.GroupUniquePage)
+            {
+                ret = _._GroupMgr.ShowPage<T>(pageOpenInfo.GroupChannel);
+            }
 
-            ((IUIResPage)ret).SetResHolder(pageOpenInfo.ResHolder);
+            if (ret == null)
+            {
+                ret = new T();
+                ret.SetGroupPageInfo(_._GroupMgr, pageOpenInfo.GroupChannel);
+                ret.SetTagInfo(_._TagMgr, pageOpenInfo.UITagRule);
+                ret.SetUIScenePageInfo(_, pageOpenInfo.AddToScene);
+                ret.SetLayerViewInfo(_._ViewLayerMgr, pageOpenInfo.ParentInfo);
+                ret.SetResHolder(pageOpenInfo.ResHolder);
+                ret.UIOpen();
+            }
 
-            ret.UIOpen();
             return ret;
         }
 

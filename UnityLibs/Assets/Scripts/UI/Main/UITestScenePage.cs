@@ -32,8 +32,7 @@ namespace Game
 
         public IListViewSyncerViewer<SceneRef> _ItemPageCreator()
         {
-            var openInfo = FH.UI.PageOpenInfo.CreateDefaultSubPage(BaseView._ItemList, ResHolder);
-            return OpenChildPage<UIServerItemPage>(openInfo);
+            return OpenChildPage<UIServerItemPage>(BaseView._ItemList);
         } 
 
         protected override void OnUI3Show()

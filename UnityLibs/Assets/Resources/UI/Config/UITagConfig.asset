@@ -13,8 +13,23 @@ MonoBehaviour:
   m_Name: UITagConfig
   m_EditorClassIdentifier: 
   Data:
-  - RuleId: 0
+  - RuleType: 1
     SelfTags:
+      Value: 1
+    HideMask:
       Value: 0
+  - RuleType: 2
+    SelfTags:
+      Value: 10
+    HideMask:
+      Value: 0
+  - RuleType: 3
+    SelfTags:
+      Value: 12
+    HideMask:
+      Value: 3
+  - RuleType: 4
+    SelfTags:
+      Value: 8
     HideMask:
       Value: 0

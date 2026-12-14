@@ -21,16 +21,12 @@ namespace FH.UI
 
         #region Public Method
         public virtual void UIOpen()
-        {
-            if (!_CanChangeState(nameof(UIOpen)))
-                return;
+        {            
             _ProcessStateMsg(EMsg.Open);
         }
 
         public virtual void UIShow()
-        {
-            if (!_CanChangeState(nameof(UIShow)))
-                return;
+        {            
             if (_PageStatusData.PageVisible)
                 return;
             _PageStatusData.PageVisible = true;
@@ -39,9 +35,7 @@ namespace FH.UI
         }
 
         public virtual void UIHide()
-        {
-            if (!_CanChangeState(nameof(UIHide)))
-                return;
+        {            
             if (!_PageStatusData.PageVisible)
                 return;
 
@@ -51,16 +45,12 @@ namespace FH.UI
         }
 
         public virtual void UIClose()
-        {
-            if (!_CanChangeState(nameof(UIClose)))
-                return;
+        {            
             Destroy();
         }
 
         public override void Destroy()
-        {
-            if (!_CanChangeState(nameof(Destroy)))
-                return;
+        {            
             if (IsDestroyed())
             {
                 UILog._.E("Duplicate Destroy {0}", GetType());
@@ -106,15 +96,24 @@ namespace FH.UI
 
         #region Child Page
         private List<CPtr<UIPageBase>> _ChildPages;
-        public T OpenChildPage<T>(PageOpenInfo pageOpenInfo) where T : UIPageBase, new()
+        public T OpenChildPage<T>(RectTransform parent, IResHolder resHolder = null) where T : UIPageBase, new()
         {
-            T ret = new T();
+            //1. 检查 parent
+            if (parent == null)
+            {
+                return null;
+            }
+            else
+            {
+                //应该要检查parent是不是自己的子节点, 但是PageBase里面没有存储View对象
+            }
 
-            ret.SetGroupPageInfo(GroupPageInfo.Mgr, pageOpenInfo.GroupChannel);
-            ret.SetTagInfo(TagInfo.Mgr, pageOpenInfo.UITagRule);
-            ret.SetUIScenePageInfo(UIScenePageInfo.Mgr, pageOpenInfo.AddToScene);
-            ret.SetLayerViewInfo(LayerViewInfo.Mgr, pageOpenInfo.ParentInfo);
-            ((IUIResPage)ret).SetResHolder(pageOpenInfo.ResHolder != null ? pageOpenInfo.ResHolder : _Holder.Val);
+            T ret = new T();
+            ret.SetGroupPageInfo(GroupPageInfo.Mgr, EUIPageGroupChannel.None);
+            ret.SetTagInfo(TagInfo.Mgr, EUITagRuleType.None);
+            ret.SetUIScenePageInfo(UIScenePageInfo.Mgr, false);
+            ret.SetLayerViewInfo(LayerViewInfo.Mgr, UIViewParentInfo.Create(parent));
+            ret.SetResHolder(resHolder != null ? resHolder : _Holder.Val);
 
 
             PtrList += ret;
@@ -124,15 +123,14 @@ namespace FH.UI
 
             ret.OnParentPageVisible(this.IsPageVisible);
             ret.UIOpen();
+
             return ret;
         }
 
         private void OnParentPageVisible(bool visible)
         {
             if (_PageStatusData.ParentPageVisible == visible)
-                return;
-            if (!_CanChangeState(nameof(OnParentPageVisible)))
-                return;
+                return;            
             _PageStatusData.ParentPageVisible = visible;
             UILog._.D("Page:{0},{1},  OnParentPageVisible {2}", UIElementId, GetType(), visible);
             _ProcessStateMsg(EMsg.UpdateVisible);
@@ -162,9 +160,7 @@ namespace FH.UI
         }
 
         void IHolderCallBack.OnHolderCallBack()
-        {
-            if (!_CanChangeState(nameof(IHolderCallBack.OnHolderCallBack)))
-                return;
+        {            
             var holder = _Holder.Val;
             var stat = holder.GetStat();
             if (!stat.IsAllDone)
@@ -179,7 +175,7 @@ namespace FH.UI
             _ProcessStateMsg(EMsg.ResDone);
         }
 
-        void IUIResPage.SetResHolder(IResHolder resHolder)
+        internal void SetResHolder(IResHolder resHolder)
         {
             if (_PageStatusData.ResState != EResState.None)
             {
@@ -197,18 +193,18 @@ namespace FH.UI
         #region IUITagPage
         private UITagInfo _UITagPageInfo;
         public UITagInfo TagInfo { get => _UITagPageInfo; }
-        internal void SetTagInfo(IUIPageTagMgr mgr, EUITagRuleType tagRuleId)
+        internal void SetTagInfo(IUIPageTagMgr mgr, EUITagRuleType tagRule)
         {
-            _UITagPageInfo = new UITagInfo(mgr, tagRuleId);
-            mgr?.Register(this, tagRuleId);
+            _UITagPageInfo = new UITagInfo(mgr, tagRule);
+            if (tagRule == EUITagRuleType.None)
+                return;
+            mgr?.Register(this, tagRule);
         }
 
         void IUITagPage.SetTagVisible(bool visible)
         {
             if (_PageStatusData.PageTagVisible == visible)
-                return;
-            if (!_CanChangeState(nameof(IUITagPage.SetTagVisible)))
-                return;
+                return;            
             _PageStatusData.PageTagVisible = visible;
             UILog._.D("Page:{0},{1},  SetPageTagVisible {2}", UIElementId, GetType(), visible);
             _ProcessStateMsg(EMsg.UpdateVisible);
@@ -228,9 +224,7 @@ namespace FH.UI
         void IUIGroupPage.SetPageGroupVisible(bool visible)
         {
             if (_PageStatusData.PageGroupVisible == visible)
-                return;
-            if (!_CanChangeState(nameof(IUIGroupPage.SetPageGroupVisible)))
-                return;
+                return;            
             _PageStatusData.PageGroupVisible = visible;
             UILog._.D("Page:{0},{1},  SetPageGroupVisible {2}", UIElementId, GetType(), visible);
             _ProcessStateMsg(EMsg.UpdateVisible);
@@ -242,8 +236,8 @@ namespace FH.UI
         public UILayerViewInfo LayerViewInfo { get => _UILayerViewPageInfo; }
         internal void SetLayerViewInfo(IUILayerViewMgr mgr, UIViewParentInfo info)
         {
-            _UILayerViewPageInfo = new UILayerViewInfo(mgr,info);
-            
+            _UILayerViewPageInfo = new UILayerViewInfo(mgr, info);
+
         }
         #endregion
 
@@ -288,34 +282,8 @@ namespace FH.UI
         }
 
 
-        private EPageState _PageState = EPageState.None;
-        // 显隐流程包含 Tag 通知和子 Page 通知，期间也不允许重入修改当前 Page。
-        private bool _InLifecycleCallback;
-        private string _LifecycleCallbackName;
-
-        private bool _CanChangeState(string operation)
-        {
-            if (!_InLifecycleCallback)
-                return true;
-
-            UILog._.E("Page:{0},{1}, cannot call {2} during {3}", UIElementId, GetType(), operation, _LifecycleCallbackName);
-            return false;
-        }
-
-        private void _InvokeLifecycleCallback(Action callback, string callbackName)
-        {
-            _InLifecycleCallback = true;
-            _LifecycleCallbackName = callbackName;
-            try
-            {
-                callback();
-            }
-            finally
-            {
-                _InLifecycleCallback = false;
-                _LifecycleCallbackName = null;
-            }
-        }
+        private EPageState _PageState = EPageState.None;        
+         
 
         private struct PageStatusData
         {
@@ -552,7 +520,7 @@ namespace FH.UI
             {
                 UILog._.D("Page:{0},{1} , OnUIPrepareRes", page.UIElementId, page.GetType());
                 var holder = page.ResHolder;
-                page._InvokeLifecycleCallback(() => page.OnUI1PrepareRes(holder), nameof(OnUI1PrepareRes));
+                page.OnUI1PrepareRes(holder);
 
                 if (!holder.GetStat().IsAllDone) //如果没有需要的,直接实例化
                 {
@@ -573,7 +541,7 @@ namespace FH.UI
             try
             {
                 UILog._.D("Page:{0},{1} , OnUIOpen", page.UIElementId, page.GetType());
-                page._InvokeLifecycleCallback(page.OnUI2Open, nameof(OnUI2Open));
+                page.OnUI2Open();
             }
             catch (Exception ex)
             {
@@ -586,15 +554,12 @@ namespace FH.UI
             try
             {
                 UILog._.D("Page:{0},{1} , OnUIShow", page.UIElementId, page.GetType());
-                page._InvokeLifecycleCallback(() =>
-                {
-                    page.OnUI3Show();
-                    page.TagInfo.Mgr?.ApplyMask(page.UIElementId, page.TagInfo.TagRuleType);
+                page.OnUI3Show();
+                page.TagInfo.Mgr?.ApplyMask(page.UIElementId, page.TagInfo.TagRuleType);
 
-                    if (page._ChildPages != null)
-                        foreach (var p in page._ChildPages)
-                            p.Val?.OnParentPageVisible(true);
-                }, nameof(OnUI3Show));
+                if (page._ChildPages != null)
+                    foreach (var p in page._ChildPages)
+                        p.Val?.OnParentPageVisible(true);                 
             }
             catch (Exception ex)
             {
@@ -607,15 +572,12 @@ namespace FH.UI
             try
             {
                 UILog._.D("Page:{0},{1} , OnUIHide", page.UIElementId, page.GetType());
-                page._InvokeLifecycleCallback(() =>
-                {
-                    page.TagInfo.Mgr?.WithdrawMask(page.UIElementId);
-                    page.OnUI4Hide();
+                page.TagInfo.Mgr?.WithdrawMask(page.UIElementId);
+                page.OnUI4Hide();
 
-                    if (page._ChildPages != null)
-                        foreach (var p in page._ChildPages)
-                            p.Val?.OnParentPageVisible(false);
-                }, nameof(OnUI4Hide));
+                if (page._ChildPages != null)
+                    foreach (var p in page._ChildPages)
+                        p.Val?.OnParentPageVisible(false);                
             }
             catch (Exception ex)
             {
@@ -628,7 +590,7 @@ namespace FH.UI
             try
             {
                 UILog._.D("Page:{0},{1} , OnUIClose", page.UIElementId, page.GetType());
-                page._InvokeLifecycleCallback(page.OnUI5Close, nameof(OnUI5Close));
+                page.OnUI5Close();
             }
             catch (Exception ex)
             {

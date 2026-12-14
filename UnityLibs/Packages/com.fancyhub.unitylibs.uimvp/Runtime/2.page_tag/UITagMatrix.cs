@@ -17,13 +17,54 @@ namespace FH.UI
     /// </summary>
     public sealed class UITagMatrix
     {
+        private const int MaxChangeCountPerFrame = 1; //一帧只能变一次
+
+        public enum EUpdateResult
+        {
+            Invalid, //对象无效了, 要删除
+            Same,// 没有变化
+            Dirty,// 数据脏了, 要写回
+            ReachMaxTime, //触发了变化最大次数
+        }
+
         private struct InnerItem
         {
             public int UIElementId;
             public ulong SelfTags;
             public CPtr<IUITagPage> Target;
+
+            public bool Visible;
+            public int LastChangedFrameIndex; //什么时候变化的
+            public int ChangeCount; //一帧内 visible的变化数量
+
+            public EUpdateResult Update(ulong hide_mask)
+            {
+                var target = Target.Val;
+                if (target == null)
+                    return EUpdateResult.Invalid;
+
+                bool new_visible = (hide_mask & SelfTags) == 0;
+                if (new_visible == Visible)
+                    return EUpdateResult.Same;
+
+                if (LastChangedFrameIndex != Time.frameCount)
+                {
+                    LastChangedFrameIndex = Time.frameCount;
+                    ChangeCount = 0;
+                }
+
+                if (ChangeCount > MaxChangeCountPerFrame)
+                {
+                    UILog._.E("target's tagVisible changed to much in one frame, {0}:{1}", target, ChangeCount);
+                    return EUpdateResult.ReachMaxTime;
+                }
+
+                Visible = new_visible;
+                ChangeCount++;
+                return EUpdateResult.Dirty;
+            }
         }
-        
+
         private MyDict<int, InnerItem> _targets_dict; //所有注册的目标对象
         private Dictionary<int, ulong> _hide_mask_dict; //当前的所有apply的 hide mask dict, 是按照 mask_id (UIPage.Id) 来记录的, 方便后续移除
         private ulong _current_hide_mask = 0; //当前的
@@ -61,14 +102,19 @@ namespace FH.UI
                 return false;
             }
 
-            _targets_dict.Add(target.UIElementId,
-                new InnerItem()
-                {
-                    UIElementId = target.UIElementId,
-                    SelfTags = selfTags,
-                    Target = new CPtr<IUITagPage>(target),
-                });
-            target.SetTagVisible((_current_hide_mask & selfTags) == 0);
+            var item = new InnerItem()
+            {
+                UIElementId = target.UIElementId,
+                SelfTags = selfTags,
+                Target = new CPtr<IUITagPage>(target),
+                Visible = (_current_hide_mask & selfTags) == 0,
+
+                LastChangedFrameIndex = Time.frameCount,
+                ChangeCount = 0,
+            };
+
+            _targets_dict.Add(target.UIElementId, item);
+            target.SetTagVisible(item.Visible);
             return true;
         }
 
@@ -98,21 +144,10 @@ namespace FH.UI
             _current_hide_mask = new_mask;
 
             //5. 遍历 handler            
-            foreach (var p in _targets_dict)
-            {
-                var target = p.Value.Target.Val;
-                if (target == null)
-                {
-                    _targets_dict.Remove(p.Key);
-                    continue;
-                }
+            _RefreshTargetStatus();
 
-
-                target.SetTagVisible((new_mask & p.Value.SelfTags) == 0);
-
-            }
             return true;
-        }
+        }       
 
         public bool RemoveHideMask(int target_id)
         {
@@ -132,17 +167,34 @@ namespace FH.UI
             _current_hide_mask = new_mask;
 
             //5. 遍历 handler
+            _RefreshTargetStatus();
+            return true;
+        }
+
+        private void _RefreshTargetStatus()
+        {
             foreach (var p in _targets_dict)
             {
-                var target = p.Value.Target.Val;
-                if (target == null)
+                var target = p.Value;
+                switch (target.Update(_current_hide_mask))
                 {
-                    _targets_dict.Remove(p.Key);
-                    continue;
+                    case EUpdateResult.Invalid:
+                        _targets_dict.Remove(p.Key);
+                        break;
+
+                    case EUpdateResult.Same:
+                        //Do nothing
+                        break;
+
+                    case EUpdateResult.Dirty:
+                        _targets_dict[p.Key] = target;
+                        target.Target.Val.SetTagVisible(target.Visible); //修改完之后, 再更新
+                        break;
+
+                    case EUpdateResult.ReachMaxTime:
+                        break;
                 }
-                target.SetTagVisible((new_mask & p.Value.SelfTags) == 0);
             }
-            return true;
         }
     }
 }

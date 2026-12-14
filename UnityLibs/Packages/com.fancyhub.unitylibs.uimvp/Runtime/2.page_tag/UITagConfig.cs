@@ -16,8 +16,8 @@ namespace FH.UI
     public enum EUITagRuleType
     {
         None,        
-        ThreeDScene, //3D场景
-        Main,//主界面        
+        Scene, //3D场景
+        MainPage,//主界面        
         FullScreenPage, //全屏界面
         Dialog, //普通对话框
     }
@@ -29,20 +29,12 @@ namespace FH.UI
 
         public BitEnum64<EUITag> SelfTags;
         public BitEnum64<EUITag> HideMask;
-
-        public UITagRuleItem(EUITagRuleType ruleType, EUITag tag, BitEnum64<EUITag> hideMask)
-        {
-            this.RuleType = ruleType;
-            SelfTags = BitEnum64<EUITag>.Zero;
-            SelfTags[tag] = true;
-            HideMask = hideMask;
-        }
-
+ 
         public UITagRuleItem(EUITagRuleType ruleType, BitEnum64<EUITag> selfTags, BitEnum64<EUITag> hideMask)
         {
             this.RuleType = ruleType;
             SelfTags = selfTags;
-            HideMask = new BitEnum64<EUITag>(0UL);
+            HideMask = hideMask;
         }
 
         public bool CheckValid()

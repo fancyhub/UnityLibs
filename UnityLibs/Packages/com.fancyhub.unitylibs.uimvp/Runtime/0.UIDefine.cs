@@ -29,8 +29,9 @@ namespace FH.UI
 
     public enum EUITag : byte
     {
-        BG = 0,
-        Main, //
-        FullScreen, //全屏
+        Scene = 0,// 3D场景
+        MainPage, //主界面
+        FullScreen, //全屏界面
+        Dialog, //普通Dialog
     }
 }
