@@ -13,22 +13,21 @@ namespace FH.UI
         public abstract void OnUpdate();
 
         public T OpenUI<T>(
-            EUIPageGroupChannel GroupChannel = EUIPageGroupChannel.Free,
-            bool GroupUniquePage = false,
-            bool AddToScene = true,
-            EUIViewLayer ViewLayer = EUIViewLayer.Normal,
+            EUIPageGroupChannel groupChannel = EUIPageGroupChannel.Free,
+            bool groupUniquePage = false,
+            bool addToScene = true,
+            EUIViewLayer viewLayer = EUIViewLayer.Normal,
             UnityEngine.RectTransform Parent = null,
-            EUITagIndex Tag = EUITagIndex.None,
-            IResHolder ResHolder = null) where T : UIPageBase, new()
+            EUITagRuleType uiTagRule = EUITagRuleType.None,
+            IResHolder resHolder = null) where T : UIPageBase, new()
         {
             PageOpenInfo defaultInfo = PageOpenInfo.Default;
-            defaultInfo.GroupChannel = GroupChannel;
-            defaultInfo.GroupUniquePage = GroupUniquePage;
-            defaultInfo.AddToScene = AddToScene;
-            defaultInfo.ViewLayer = ViewLayer;
-            defaultInfo.Tag = Tag;
-            defaultInfo.ResHolder = ResHolder;
-            defaultInfo.ViewParent = Parent;
+            defaultInfo.GroupChannel = groupChannel;
+            defaultInfo.GroupUniquePage = groupUniquePage;
+            defaultInfo.AddToScene = addToScene;
+            defaultInfo.ParentInfo = UIViewParentInfo.Create(viewLayer, Parent);
+            defaultInfo.UITagRule = uiTagRule;
+            defaultInfo.ResHolder = resHolder;
 
             return UIMgr.OpenUI<T>(defaultInfo);
         }

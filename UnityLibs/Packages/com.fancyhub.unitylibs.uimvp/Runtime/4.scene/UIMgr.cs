@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
+using UnityEngine;
 
 namespace FH.UI
 {
@@ -11,14 +13,14 @@ namespace FH.UI
             GroupUniquePage = false,
 
             AddToScene = true,
-            ViewLayer = EUIViewLayer.Normal,
+            ParentInfo = default,
 
-            Tag = EUITagIndex.None,
+            UITagRule = EUITagRuleType.None,
 
             ResHolder = null,
         };
 
-        public static PageOpenInfo CreateDefaultSubPage(UnityEngine.RectTransform parent, IResHolder resHolder)
+        public static PageOpenInfo CreateDefaultSubPage(RectTransform parent, IResHolder resHolder)
         {
             return new PageOpenInfo()
             {
@@ -26,10 +28,9 @@ namespace FH.UI
                 GroupUniquePage = false,
                 AddToScene = false,
 
-                ViewParent = parent,
-                ViewLayer = EUIViewLayer.Normal,
+                ParentInfo = UIViewParentInfo.Create(parent),
 
-                Tag = EUITagIndex.None,
+                UITagRule = EUITagRuleType.None,
                 ResHolder = resHolder,
             };
         }
@@ -39,10 +40,9 @@ namespace FH.UI
 
         public bool AddToScene;
 
-        public UnityEngine.RectTransform ViewParent;
-        public EUIViewLayer ViewLayer;
+        public UIViewParentInfo ParentInfo;
 
-        public EUITagIndex Tag;
+        public EUITagRuleType UITagRule;
 
         public IResHolder ResHolder;
     }
@@ -65,9 +65,9 @@ namespace FH.UI
         private UIUpdateList _UpdateList;
 
 
-        protected UIViewLayerMgr _ViewLayerMgr;
-        protected UIPageTagMgr _TagMgr;
-        protected UIPageGroupMgr _GroupMgr;
+        protected IUILayerViewMgr _ViewLayerMgr;
+        protected IUIPageTagMgr _TagMgr;
+        protected IUIPageGroupMgr _GroupMgr;
 
         public UIMgr()
         {
@@ -79,37 +79,51 @@ namespace FH.UI
 
         public virtual UIMgr Init()
         {
-            _ViewLayerMgr = new UIViewLayerMgr(UIRoot.Root2D);
-            _ViewLayerMgr.AddLayer(EUIViewLayer.Normal.ToString(), true);
-            _ViewLayerMgr.AddLayer(EUIViewLayer.Dialog.ToString(), true);
-            _ViewLayerMgr.AddLayer(EUIViewLayer.Top.ToString(), false);
-
-            List<UITagItem> tagItems = new List<UITagItem>()
-            {
-                new UITagItem(EUITagIndex.BG, EUITag.BG),
-                new UITagItem(EUITagIndex.FullScreenDialog,new BitEnum64<EUITag>(EUITag.BG)),
-                new UITagItem(EUITagIndex.Dialog),
-            };
-
-            _TagMgr = new UIPageTagMgr(tagItems);
-
-            _GroupMgr = new UIPageGroupMgr();
-
+            _ViewLayerMgr = CreateLayerViewMgr();
+            _TagMgr = CreateTagMgr();
+            _GroupMgr = CreatePageGroupMgr();
             return this;
         }
 
-        public void AddPage(IUIScenePage page, bool add_to_scene)
+
+        protected virtual IUILayerViewMgr CreateLayerViewMgr()
         {
-            if (page == null)
-                return;
+            var viewLayerMgr = new UILayerViewMgr(UIRoot.Root2D);
+            viewLayerMgr.AddLayer(EUIViewLayer.Normal);
+            viewLayerMgr.AddLayer(EUIViewLayer.Dialog);
+            viewLayerMgr.AddLayer(EUIViewLayer.Top);
+            return viewLayerMgr;
+        }
 
-            page.SetUIScenePageInfo(new UIScenePageInfo()
+        protected virtual IUIPageTagMgr CreateTagMgr()
+        {
+            List<UITagRuleItem> tagItems = new List<UITagRuleItem>()
+                {
+                    new UITagRuleItem(EUITagRuleType.ThreeDScene, EUITag.BG, BitEnum64<EUITag>.Zero),
+                    new UITagRuleItem(EUITagRuleType.FullScreenPage,BitEnum64<EUITag>.Zero,new BitEnum64<EUITag>(EUITag.BG)),
+                    new UITagRuleItem(EUITagRuleType.Dialog,BitEnum64<EUITag>.Zero,BitEnum64<EUITag>.Zero),
+                };
+            return new UIPageTagMgr(tagItems);
+        }
+
+        protected virtual IUIPageGroupMgr CreatePageGroupMgr()
+        {
+            return new UIPageGroupMgr();
+        }
+
+        public void AddPage(IUIScenePage page)
+        {
+            _CurrentScenePages += page;
+        }
+
+        public static IUIPageTagMgr TagMgr
+        {
+            get
             {
-                Mgr = this
-            });
-
-            if (add_to_scene)
-                _CurrentScenePages += page;
+                if (_ == null)
+                    return null;
+                return _._TagMgr;
+            }
         }
 
         public static IUIScene CurrentScene
@@ -129,10 +143,11 @@ namespace FH.UI
 
             T ret = new T();
 
-            _._GroupMgr?.AddPage(ret, pageOpenInfo.GroupChannel);
-            _._TagMgr?.AddTag(ret, pageOpenInfo.Tag);
-            _.AddPage(ret, pageOpenInfo.AddToScene);
-            _._ViewLayerMgr?.AddPage(ret, pageOpenInfo.ViewLayer, pageOpenInfo.ViewParent);
+            ret.SetGroupPageInfo(_._GroupMgr, pageOpenInfo.GroupChannel);
+            ret.SetTagInfo(_._TagMgr, pageOpenInfo.UITagRule);
+            ret.SetUIScenePageInfo(_, pageOpenInfo.AddToScene);
+            ret.SetLayerViewInfo(_._ViewLayerMgr, pageOpenInfo.ParentInfo);
+
             ((IUIResPage)ret).SetResHolder(pageOpenInfo.ResHolder);
 
             ret.UIOpen();
@@ -140,26 +155,25 @@ namespace FH.UI
         }
 
         public static T OpenUI<T>(
-               EUIPageGroupChannel GroupChannel = EUIPageGroupChannel.Free,
-               bool GroupUniquePage = false,
-               bool AddToScene = true,
-               EUIViewLayer ViewLayer = EUIViewLayer.Normal,
-               UnityEngine.RectTransform Parent = null,
-               EUITagIndex Tag = EUITagIndex.None,
-               IResHolder ResHolder = null) where T : UIPageBase, new()
+               EUIPageGroupChannel groupChannel = EUIPageGroupChannel.Free,
+               bool groupUniquePage = false,
+               bool addToScene = true,
+               EUIViewLayer viewLayer = EUIViewLayer.Normal,
+               UnityEngine.RectTransform parent = null,
+               EUITagRuleType uiTagRule = EUITagRuleType.None,
+               IResHolder resHolder = null) where T : UIPageBase, new()
         {
             PageOpenInfo defaultInfo = PageOpenInfo.Default;
-            defaultInfo.GroupChannel = GroupChannel;
-            defaultInfo.GroupUniquePage = GroupUniquePage;
-            defaultInfo.AddToScene = AddToScene;
-            defaultInfo.ViewLayer = ViewLayer;
-            defaultInfo.ViewParent = Parent;
-            defaultInfo.Tag = Tag;
-            defaultInfo.ResHolder = ResHolder;
-            return OpenUI<T>(PageOpenInfo.Default);
+            defaultInfo.GroupChannel = groupChannel;
+            defaultInfo.GroupUniquePage = groupUniquePage;
+            defaultInfo.AddToScene = addToScene;
+            defaultInfo.ParentInfo = UIViewParentInfo.Create(viewLayer, parent);
+            defaultInfo.UITagRule = uiTagRule;
+            defaultInfo.ResHolder = resHolder;
+            return OpenUI<T>(defaultInfo);
         }
 
-        public static void ChangeScene<T>() where T : class, IUIScene,new()
+        public static void ChangeScene<T>() where T : class, IUIScene, new()
         {
             if (_ == null)
                 return;

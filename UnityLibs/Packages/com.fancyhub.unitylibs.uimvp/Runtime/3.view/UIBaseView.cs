@@ -32,7 +32,7 @@ namespace FH.UI
     //*/
 
     ///*
-    public abstract partial class UIBaseView : UIElement, IUIView, IUILayerView
+    public abstract partial class UIBaseView : UIElement, IUIView
     {
         public interface IUIResHolder
         {

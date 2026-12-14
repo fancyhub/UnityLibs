@@ -1,3 +1,4 @@
+//AutoGen, Don't modify this file
 
 using System;
 using System.Collections.Generic;
@@ -15,8 +16,9 @@ namespace Game
 
 		public UnityEngine.RectTransform _3DSceneMainPanel;
 		public UIButtonView _BtnClose;
+		public UIButtonView _BtnGroupDialog;
 
-        #region AutoGen 1
+        #region AutoGen
         public override string GetPath() { return CPath; }
 
         protected override void _AutoInit()
@@ -28,6 +30,7 @@ namespace Game
 
 			_3DSceneMainPanel = refs.Get<UnityEngine.RectTransform>("_3DSceneMainPanel");
 			_BtnClose = _CreateSub<UIButtonView>(refs.GetGameObject("_BtnClose"));
+			_BtnGroupDialog = _CreateSub<UIButtonView>(refs.GetGameObject("_BtnGroupDialog"));
 
         }
 
@@ -36,6 +39,7 @@ namespace Game
             base._AutoDestroy();
 
 			if( _BtnClose != null ) { _BtnClose.Destroy(); _BtnClose=null;}
+			if( _BtnGroupDialog != null ) { _BtnGroupDialog.Destroy(); _BtnGroupDialog=null;}
 
         }
 

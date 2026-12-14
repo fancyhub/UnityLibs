@@ -85,10 +85,14 @@ namespace FH.UI
 
     public interface IUIGroupPage : IUIElement
     {
-        public UIGroupPageInfo GroupPageInfo { get; }
-        internal void SetGroupPageInfo(UIGroupPageInfo info);
         public void SetPageGroupVisible(bool visible);
     }
+
+    //internal interface IUIGroupPage : IUIGroupCallback
+    //{
+    //    public UIGroupPageInfo GroupPageInfo { get; }
+    //    internal void SetGroupPageInfo(IUIPageGroupMgr mgr, EUIPageGroupChannel channel);        
+    //}
 
     /// <summary>
     /// 这里只是管理 Page, 调用的方法就是 Show 和 Hide
@@ -123,107 +127,98 @@ namespace FH.UI
     #endregion
 
     #region Page Tag
-    public struct UITagPageInfo
+    public struct UITagInfo
     {
-        public readonly IUIPageTagMgr Mgr;
-        public readonly EUITagIndex TagIndex;
-        public UITagPageInfo(IUIPageTagMgr mgr, EUITagIndex tagIndex)
+        internal readonly IUIPageTagMgr Mgr;
+        public readonly EUITagRuleType TagRuleType;
+        internal UITagInfo(IUIPageTagMgr mgr, EUITagRuleType tagRuleType)
         {
             Mgr = mgr;
-            TagIndex = tagIndex;
+            TagRuleType = tagRuleType;
         }
     }
+
     public interface IUITagPage : IUIElement
     {
-        public UITagPageInfo TagPageInfo { get; }
-        internal void SetTagPageInfo(UITagPageInfo info);
-        void SetPageTagVisible(bool visible);
-    }
-
+        void SetTagVisible(bool visible);
+    }    
+     
     public interface IUIPageTagMgr
     {
-        public void AddTag(IUITagPage page, EUITagIndex tagId);
-        public void RemoveTag(int page_id);
+        public void Register(IUITagPage page, EUITagRuleType tagRuleId);
+        public void Unregister(int page_id);
 
-        public void ApplyMask(IUITagPage page, EUITagIndex tagId);
-        public void WithdrawMask(int page_id);
+        public void ApplyMask(int mask_id, EUITagRuleType tagRuleId);
+        public void WithdrawMask(int mask_id);
     }
     #endregion
 
     #region LayerView
-    public struct UILayerViewPageInfo
+
+    public struct UIViewParentInfo
     {
-        public readonly IUIViewLayerMgr Mgr;
-        public readonly EUIViewLayer ViewLayer;
+        public readonly EUIViewLayer Layer;
         public readonly RectTransform Parent;
-        public UILayerViewPageInfo(IUIViewLayerMgr mgr, EUIViewLayer viewLayer, RectTransform parent)
+
+        public UIViewParentInfo(EUIViewLayer layer, RectTransform parent)
+        {
+            Layer = layer;
+            Parent = parent;
+        }
+
+        public static implicit operator UIViewParentInfo(EUIViewLayer v)
+        {
+            return new UIViewParentInfo(v, null);
+        }
+
+        public static implicit operator UIViewParentInfo(RectTransform tran)
+        {
+            return new UIViewParentInfo(default, tran);
+        }
+
+        public static UIViewParentInfo Create(EUIViewLayer layer, RectTransform parent = null)
+        {
+            return new UIViewParentInfo(layer, parent);
+        }
+
+        public static UIViewParentInfo Create(RectTransform parent)
+        {
+            return new UIViewParentInfo(default, parent);
+        }
+    }
+
+    public struct UILayerViewInfo
+    {
+        internal readonly IUILayerViewMgr Mgr;
+        public UIViewParentInfo info;
+
+        internal UILayerViewInfo(IUILayerViewMgr mgr, UIViewParentInfo info)
         {
             Mgr = mgr;
-            ViewLayer = viewLayer;
-            this.Parent = parent;
+            this.info = info;            
         }
 
         public RectTransform GetParent()
         {
-            if (Parent != null)
-                return Parent;
+            if (info.Parent != null)
+                return info.Parent;
             if (Mgr == null)
                 return null;
-            return Mgr.GetLayer(ViewLayer);
+            return Mgr.GetLayer(info.Layer);
         }
     }
 
-    public interface IUILayerView : IUIElement
-    {
-        public void SetOrder(int order);
-        public GameObject GetRoot();
-    }
-
     public interface IUILayerViewPage : IUIElement
-    {
-        public UILayerViewPageInfo LayerViewPageInfo { get; }
-        internal void SetLayerViewPageInfo(UILayerViewPageInfo info);
+    {        
     }
 
-    public interface IUILayerViewBGHandler : IUIElement
+    public interface IUILayerViewMgr
     {
-        public void OnBgClick();
-    }
-
-    public enum EUIBgClickMode
-    {
-        None,
-
-        /// <summary>
-        /// 普通的模式
-        /// </summary>
-        Common,
-
-        /// <summary>
-        /// 是弹tips的模式, 点击到tip外面都会收到click消息
-        /// </summary>
-        TipClick,
-
-        /// <summary>
-        /// 是弹tips的模式, 点击到tip外面都会收到click消息, 和tip一样,但是down的时候触发
-        /// </summary>
-        TipDown,
-    }
-
-    public interface IUIViewLayerMgr
-    {
-        public void AddPage(IUILayerViewPage page, EUIViewLayer layer, RectTransform parent);
-
         public UnityEngine.RectTransform GetLayer(EUIViewLayer layer);
-
-        public bool AddView(IUILayerView view, int layer_index);
-        public bool RemoveView(int view_id);
-        public bool MoveView(int view_id, int offset);
-        public bool SetBgMask(int view_id, bool enable);
-        public bool SetBgClick(int view_id, IUILayerViewBGHandler handler, EUIBgClickMode click_mode);
     }
+
     #endregion
-     
+
 
     #region IUIScene
 
@@ -237,18 +232,22 @@ namespace FH.UI
 
     public struct UIScenePageInfo
     {
-        public IUISceneMgr Mgr;
+        public readonly IUISceneMgr Mgr;
+        public readonly bool AddToScene;
+        internal UIScenePageInfo(IUISceneMgr mgr, bool add_to_scene)
+        {
+            Mgr = mgr;
+            AddToScene = add_to_scene;
+        }
     }
 
     public interface IUIScenePage : IUIElement
     {
-        public UIScenePageInfo UIScenePageInfo { get; }
-        internal void SetUIScenePageInfo(UIScenePageInfo info);
     }
 
     public interface IUISceneMgr
     {
-        public void AddPage(IUIScenePage page, bool add_to_scene);
+        public void AddPage(IUIScenePage page);
     }
     #endregion
 }

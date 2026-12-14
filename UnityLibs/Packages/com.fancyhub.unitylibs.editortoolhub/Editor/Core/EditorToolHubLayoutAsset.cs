@@ -229,7 +229,7 @@ namespace FH.EditorToolHub
         public string moduleId = string.Empty;
     }
 
-    [CreateAssetMenu(fileName = "EditorToolHubLayout", menuName = "FancyHub/Editor Tool Hub/Layout")]
+    [CreateAssetMenu(fileName = "EditorToolHubLayout", menuName = "fancyhub/Editor Tool Hub/Layout")]
     public sealed class EditorToolHubLayoutAsset : ScriptableObject
     {
         [SerializeField]

@@ -58,11 +58,14 @@ namespace FH.UI
 
                 _root = _canvas_2d.gameObject;
 
+                if (_root.GetComponent<GraphicRaycaster>() == null)
+                    _root.AddComponent<GraphicRaycaster>();
+
                 if (EventSystem.current == null)
                 {
                     GameObject evt_obj = new GameObject("EventSystem");
                     evt_obj.AddComponent<EventSystem>();
-                    evt_obj.AddComponent<FHStandaloneInputModule>();
+                    evt_obj.AddComponent<StandaloneInputModule>();
                 }
                 return;
             }

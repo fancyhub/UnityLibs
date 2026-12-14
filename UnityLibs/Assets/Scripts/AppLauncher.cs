@@ -53,6 +53,14 @@ namespace Game
 
     public class MyUISceneMgr : FH.UI.UIMgr
     {
+        protected override IUIPageTagMgr CreateTagMgr()
+        {
+            UITagConfig config = Resources.Load<UITagConfig>("UI/Config/UITagConfig");
+            if (config == null)
+                return base.CreateTagMgr();
+
+            return new UIPageTagMgr(config.Data);
+        }
     }
 
     public class UISceneExtractAsset : FH.UI.UISceneBase
@@ -73,7 +81,7 @@ namespace Game
         public override void OnSceneEnter(FH.UI.IUIScene lastScene)
         {
             NoticeApi.Init();
-            this.OpenUI<UIMainPage>(Tag: FH.UI.EUITagIndex.BG);
+            this.OpenUI<UIMainPage>(uiTagRule: FH.UI.EUITagRuleType.Main);
         }
 
         public override void OnUpdate()
@@ -82,7 +90,7 @@ namespace Game
     }
 
 
-    public class UIScene3D : FH.UI.UISceneBase
+    public class UIScene3D : FH.UI.UISceneBase, IUITagPage
     {
         private const string CScenePath = "Assets/Scenes/3DDemoScene.unity";
         private FH.SceneRef _Scene;
@@ -90,8 +98,30 @@ namespace Game
         public override void OnSceneEnter(IUIScene lastScene)
         {
             _Scene = FH.SceneMgr.LoadScene(CScenePath, UnityEngine.SceneManagement.LoadSceneMode.Single);
-            this.OpenUI<UI3DSceneMainPage>(Tag: EUITagIndex.BG);
+            this.OpenUI<UI3DSceneMainPage>(uiTagRule: EUITagRuleType.Main);
             _ResHolder = ResMgr.CreateHolder(false, false).CPtr();
+
+            FH.UI.UIMgr.TagMgr?.Register(this, EUITagRuleType.ThreeDScene);
+        }
+
+        private Camera _MainCamera;
+        private int _OrigCullMask;
+
+        void IUITagPage.SetTagVisible(bool visible)
+        {
+            if (_MainCamera == null)
+            {
+                _MainCamera = Camera.main;
+                if (_MainCamera != null)
+                {
+                    _OrigCullMask= _MainCamera.cullingMask;
+                }
+            }
+
+            if (_MainCamera == null)
+                return;
+
+            _MainCamera.cullingMask = visible? _OrigCullMask:0;            
         }
 
         private bool _Inited = false;
@@ -110,6 +140,7 @@ namespace Game
 
         public override void OnSceneExit(IUIScene nextScene)
         {
+            FH.UI.UIMgr.TagMgr?.Unregister(this.UIElementId);
             _Scene.Unload();
             _ResHolder.Destroy();
         }

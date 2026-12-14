@@ -29,17 +29,8 @@ namespace FH.UI
 
     public enum EUITag : byte
     {
-        None = byte.MaxValue,
         BG = 0,
-        FullScreenDialog,
-        Dialog,
-    }
-
-    public enum EUITagIndex
-    {
-        None,
-        BG,
-        FullScreenDialog,
-        Dialog,
+        Main, //
+        FullScreen, //全屏
     }
 }

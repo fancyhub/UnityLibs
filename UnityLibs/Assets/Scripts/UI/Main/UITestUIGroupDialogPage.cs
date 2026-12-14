@@ -1,3 +1,4 @@
+using FH.UI;
 using System;
 using System.Collections.Generic;
 
@@ -9,7 +10,7 @@ namespace Game
         {
             base.OnUI2Open();
             BaseView._BtnClose.OnClick = this.UIClose;
-            BaseView._Title.text = $"{GroupPageInfo.GroupChannel}_{UIElementId}";
+            BaseView._Title.text = $"{GroupPageInfo.GroupChannel}_{TagInfo.TagRuleType}_{UIElementId}";
 
             BaseView._BtnOpenFree.OnClick = () =>
                 {
@@ -18,8 +19,8 @@ namespace Game
                         GroupChannel = FH.UI.EUIPageGroupChannel.Free,
                         AddToScene = true,
                         GroupUniquePage = false,
-                        ViewLayer = FH.UI.EUIViewLayer.Dialog,
-                        Tag = FH.UI.EUITagIndex.Dialog,
+                        ParentInfo = FH.UI.EUIViewLayer.Dialog,
+                        UITagRule = FH.UI.EUITagRuleType.Dialog,
                     });
                 };
 
@@ -30,8 +31,8 @@ namespace Game
                     GroupChannel = FH.UI.EUIPageGroupChannel.Free,
                     AddToScene = true,
                     GroupUniquePage = true,
-                    ViewLayer = FH.UI.EUIViewLayer.Dialog,
-                    Tag = FH.UI.EUITagIndex.Dialog,
+                    ParentInfo = FH.UI.EUIViewLayer.Dialog,
+                    UITagRule = FH.UI.EUITagRuleType.Dialog,
                 });
             };
 
@@ -42,9 +43,9 @@ namespace Game
                     GroupChannel = FH.UI.EUIPageGroupChannel.Stack,
                     AddToScene = true,
                     GroupUniquePage = false,
-                    ViewLayer = FH.UI.EUIViewLayer.Dialog,
+                    ParentInfo = FH.UI.EUIViewLayer.Dialog,
 
-                    Tag = FH.UI.EUITagIndex.FullScreenDialog,
+                    UITagRule = FH.UI.EUITagRuleType.FullScreenPage,
                 });
             };
 
@@ -55,9 +56,9 @@ namespace Game
                     GroupChannel = FH.UI.EUIPageGroupChannel.Stack,
                     AddToScene = true,
                     GroupUniquePage = true,
-                    ViewLayer = FH.UI.EUIViewLayer.Dialog,
+                    ParentInfo = FH.UI.EUIViewLayer.Dialog,
 
-                    Tag = FH.UI.EUITagIndex.FullScreenDialog,
+                    UITagRule = FH.UI.EUITagRuleType.FullScreenPage,
                 });
             };
 
@@ -68,8 +69,8 @@ namespace Game
                     GroupChannel = FH.UI.EUIPageGroupChannel.Queue,
                     AddToScene = true,
                     GroupUniquePage = false,
-                    ViewLayer = FH.UI.EUIViewLayer.Dialog,
-                    Tag = FH.UI.EUITagIndex.FullScreenDialog,
+                    ParentInfo = FH.UI.EUIViewLayer.Dialog,
+                    UITagRule = FH.UI.EUITagRuleType.FullScreenPage,
                 });
             };
 
@@ -80,8 +81,8 @@ namespace Game
                     GroupChannel = FH.UI.EUIPageGroupChannel.Queue,
                     AddToScene = true,
                     GroupUniquePage = true,
-                    ViewLayer = FH.UI.EUIViewLayer.Dialog,
-                    Tag = FH.UI.EUITagIndex.FullScreenDialog,
+                    ParentInfo = FH.UI.EUIViewLayer.Dialog,
+                    UITagRule = FH.UI.EUITagRuleType.FullScreenPage,
                 });
             };
         }

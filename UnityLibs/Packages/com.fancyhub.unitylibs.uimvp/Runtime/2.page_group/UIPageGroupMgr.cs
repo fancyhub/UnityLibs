@@ -63,8 +63,7 @@ namespace FH.UI
         public bool AddPage(IUIGroupPage page, EUIPageGroupChannel channel)
         {
             if (page == null)
-                return false;
-            page.SetGroupPageInfo(new UIGroupPageInfo(this));
+                return false;            
             var group = GetGroup(channel);
             if (group == null)
                 return false;
@@ -81,8 +80,7 @@ namespace FH.UI
                 Page = new CPtr<IUIGroupPage>(page),
                 GroupType = group.GroupType,
                 Channel = channel,
-            });
-            page.SetGroupPageInfo(new UIGroupPageInfo(this, channel));
+            });            
             group.AddPage(page);
             UILog._.D("Page:{0},{1},add page to group succ", page.UIElementId, page.GetType(), group);
             return true;
