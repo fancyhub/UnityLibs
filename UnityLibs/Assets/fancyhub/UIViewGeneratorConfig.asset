@@ -19,19 +19,20 @@ MonoBehaviour:
     BaseClassName: FH.UI.UIBaseView
     CodeFolder: Assets/Scripts/UI/View
     PathMode: 0
-    ResourcePath: /Resources/
+    UseIndex: 0
   ResourcesFolderList:
   - Assets/Res/UI/Prefab
-  PriorityCompTypeList:
-  - UnityEngine.RectTransform
-  - UnityEngine.UI.Slider
-  - UnityEngine.UI.Image
-  - UnityEngine.UI.RawImage
-  - UnityEngine.UI.Text
-  - UnityEngine.UI.InputField
-  - UnityEngine.UI.Scrollbar
-  - UnityEngine.UI.ScrollRect
-  - UnityEngine.UI.Button
-  - UnityEngine.UI.Toggle
-  - UnityEngine.UI.ToggleGroup
-  - UnityEngine.UI.Dropdown
+  FieldResolverObjectName:
+    PriorityCompTypeList:
+    - UnityEngine.RectTransform
+    - UnityEngine.UI.Image
+    - UnityEngine.UI.RawImage
+    - UnityEngine.UI.Text
+    - UnityEngine.UI.Slider
+    - UnityEngine.UI.InputField
+    - UnityEngine.UI.ScrollRect
+    - UnityEngine.UI.Button
+    - UnityEngine.UI.Toggle
+    - UnityEngine.UI.ToggleGroup
+    - UnityEngine.UI.Dropdown
+    - FH.UI.UIClickableBG

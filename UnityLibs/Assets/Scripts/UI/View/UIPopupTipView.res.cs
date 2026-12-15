@@ -15,7 +15,7 @@ namespace Game
         public  const string CPath = "Assets/Res/UI/Prefab/PopupTip.prefab";
 
 		public UnityEngine.RectTransform _PopupTip;
-		public UnityEngine.UI.RawImage _BG;
+		public FH.UI.UIClickableBG _BG;
 		public UnityEngine.RectTransform _Content;
 
         #region AutoGen
@@ -29,7 +29,7 @@ namespace Game
                 return;
 
 			_PopupTip = refs.Get<UnityEngine.RectTransform>("_PopupTip");
-			_BG = refs.Get<UnityEngine.UI.RawImage>("_BG");
+			_BG = refs.Get<FH.UI.UIClickableBG>("_BG");
 			_Content = refs.Get<UnityEngine.RectTransform>("_Content");
 
         }

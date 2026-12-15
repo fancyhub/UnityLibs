@@ -56,7 +56,7 @@ MonoBehaviour:
   - name: _PopupTip
     obj: {fileID: 1774205964486982137}
   - name: _BG
-    obj: {fileID: 1658978580658342716}
+    obj: {fileID: 8059522201744867163}
   - name: _Content
     obj: {fileID: 5043260019963315690}
 --- !u!114 &9075561544717235445

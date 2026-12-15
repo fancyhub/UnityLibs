@@ -19,7 +19,7 @@ namespace FH.UI
 
             ResHolder = null,
         };
-         
+
 
         public EUIPageGroupChannel GroupChannel;
         public bool GroupUniquePage;
@@ -31,6 +31,8 @@ namespace FH.UI
         public EUITagRuleType UITagRule;
 
         public IResHolder ResHolder;
+
+        public System.Object UserData;
     }
 
     public abstract class UIMgr : IUISceneMgr
@@ -156,7 +158,8 @@ namespace FH.UI
                EUIViewLayer viewLayer = EUIViewLayer.Normal,
                UnityEngine.RectTransform parent = null,
                EUITagRuleType uiTagRule = EUITagRuleType.None,
-               IResHolder resHolder = null) where T : UIPageBase, new()
+               IResHolder resHolder = null,
+               System.Object userData = null) where T : UIPageBase, new()
         {
             PageOpenInfo defaultInfo = PageOpenInfo.Default;
             defaultInfo.GroupChannel = groupChannel;
@@ -165,6 +168,7 @@ namespace FH.UI
             defaultInfo.ParentInfo = UIViewParentInfo.Create(viewLayer, parent);
             defaultInfo.UITagRule = uiTagRule;
             defaultInfo.ResHolder = resHolder;
+            defaultInfo.UserData = userData;    
             return OpenUI<T>(defaultInfo);
         }
 

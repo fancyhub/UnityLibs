@@ -14,6 +14,69 @@ namespace FH.UI
     public static class RectTransformExt
     {
         /// <summary>
+        /// 根据目标所在的屏幕区域定位弹出内容，并修正屏幕边缘溢出。
+        /// 调用前需确保 content 的布局和尺寸已更新。
+        /// </summary>
+        public static void RefreshPopoverPosition(RectTransform target, RectTransform content)
+        {
+            if (target == null || content == null)
+                return;
+
+            var parent = content.parent as RectTransform;
+            var canvas = content.GetComponentInParent<Canvas>();
+            if (parent == null || canvas == null)
+                return;
+
+            Vector2 size = Vector2.Scale(content.rect.size, content.localScale);
+            Vector2 pivot = content.pivot;
+            var corners = new Vector3[4];
+            target.GetWorldCorners(corners);
+            var targetCanvas = target.GetComponentInParent<Canvas>();
+            var targetRootCanvas = targetCanvas != null ? targetCanvas.rootCanvas : null;
+            var targetCamera = targetRootCanvas != null && targetRootCanvas.renderMode != RenderMode.ScreenSpaceOverlay
+                ? targetRootCanvas.worldCamera : null;
+            canvas = canvas.rootCanvas;
+            var contentCamera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
+
+            Vector2 targetMinScreen = RectTransformUtility.WorldToScreenPoint(targetCamera, corners[0]);
+            Vector2 targetMaxScreen = RectTransformUtility.WorldToScreenPoint(targetCamera, corners[2]);
+            Vector2 targetCenter = RectTransformUtility.WorldToScreenPoint(targetCamera, (corners[0] + corners[2]) * 0.5f);
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, targetMinScreen, contentCamera, out var targetMin) ||
+                !RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, targetMaxScreen, contentCamera, out var targetMax) ||
+                !RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, Vector2.zero, contentCamera, out var viewMin) ||
+                !RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, new Vector2(Screen.width - 30f, Screen.height - 30f), contentCamera, out var viewMax))
+                return;
+
+            // 左半屏放右侧，右半屏放左侧；上下半屏分别对齐顶部和底部。
+            const float gap = 10f;
+            float x;
+            if (targetCenter.x < Screen.width * 0.5f)
+            {
+                x = targetMax.x + gap + size.x * pivot.x;
+                x = Mathf.Min(x, viewMax.x - size.x * (1f - pivot.x));
+            }
+            else
+            {
+                x = targetMin.x - gap - size.x * (1f - pivot.x);
+                x = Mathf.Max(x, viewMin.x + size.x * pivot.x);
+            }
+
+            float y;
+            if (targetCenter.y >= Screen.height * 0.5f)
+            {
+                y = targetMax.y - size.y * (1f - pivot.y);
+                y = Mathf.Max(y, viewMin.y + size.y * pivot.y);
+            }
+            else
+            {
+                y = targetMin.y + size.y * pivot.y;
+                y = Mathf.Min(y, viewMax.y - size.y * (1f - pivot.y));
+            }
+
+            content.localPosition = new Vector3(x, y, content.localPosition.z);
+        }
+
+        /// <summary>
         /// 反转
         /// </summary>
         /// <param name="normalizedRect"></param>

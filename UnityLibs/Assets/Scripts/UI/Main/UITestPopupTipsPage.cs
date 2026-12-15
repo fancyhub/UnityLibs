@@ -28,6 +28,7 @@ namespace Game
         {
             var subPage = UIMgr.OpenUI<UIPopupTipPage>(EUIPageGroupChannel.Free, true, false, EUIViewLayer.Dialog);
             PtrList += subPage;
+            subPage.SetContent(button.SelfRootTran);
         }
 
         public class UIDragImage : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler
@@ -81,6 +82,22 @@ namespace Game
 
     public class UIPopupTipPage : UIPageBase<UIPopupTipView>
     {
+        private RectTransform _Target;
+        public void SetContent(RectTransform target)
+        {
+            _Target = target;
+            RefreshPos();
+        }
+
+        private void RefreshPos()
+        {
+            if (_Target == null || BaseView == null || BaseView._Content == null)
+                return;
+
+            UnityEngine.UI.LayoutRebuilder.ForceRebuildLayoutImmediate(BaseView._Content);
+            RectTransformExt.RefreshPopoverPosition(_Target, BaseView._Content);
+        }
+
         protected override void OnUI2Open()
         {
             base.OnUI2Open();
@@ -92,9 +109,9 @@ namespace Game
                 PtrList += item;
             }
 
-            //BaseView._BG
-            var bgClick= BaseView._BG.ExtGetComp<UIClickableBG>();
-            bgClick.OnClick = UIClose;            
+            BaseView._BG.OnClick = UIClose;
+
+            RefreshPos();
         }
     }
 }

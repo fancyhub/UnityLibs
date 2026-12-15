@@ -233,7 +233,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 1974650230161901671, guid: dc557665a4531c440a805553b642e21e, type: 3}
       propertyPath: m_Text
-      value: Tip0
+      value: Tip2
       objectReference: {fileID: 0}
     - target: {fileID: 8392225713847172894, guid: dc557665a4531c440a805553b642e21e, type: 3}
       propertyPath: m_Pivot.x
@@ -483,7 +483,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 1974650230161901671, guid: dc557665a4531c440a805553b642e21e, type: 3}
       propertyPath: m_Text
-      value: Tip0
+      value: Tip3
       objectReference: {fileID: 0}
     - target: {fileID: 8392225713847172894, guid: dc557665a4531c440a805553b642e21e, type: 3}
       propertyPath: m_Pivot.x
@@ -604,7 +604,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 1974650230161901671, guid: dc557665a4531c440a805553b642e21e, type: 3}
       propertyPath: m_Text
-      value: Tip0
+      value: Tip1
       objectReference: {fileID: 0}
     - target: {fileID: 8392225713847172894, guid: dc557665a4531c440a805553b642e21e, type: 3}
       propertyPath: m_Pivot.x
