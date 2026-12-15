@@ -33,6 +33,7 @@ namespace Game
 
         public void Update()
         {
+#if !ENABLE_INPUT_SYSTEM
             if (Input.GetKeyDown(KeyCode.Escape))
             {
                 Debug.Log("On Escape");
@@ -47,6 +48,7 @@ namespace Game
                     }
                 }, EMessageBoxButton.Two);
             }
+#endif
         }
     }
 

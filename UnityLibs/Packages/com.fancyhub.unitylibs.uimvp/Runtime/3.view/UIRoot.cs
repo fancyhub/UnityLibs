@@ -15,7 +15,12 @@ namespace FH.UI
 {
     public sealed class UIRoot
     {
-        private const string CResPath = "UIRoot";
+#if ENABLE_INPUT_SYSTEM
+        private const string CResPath = "UI/UIRoot_InputSystem";
+#else
+        private const string CResPath = "UI/UIRoot_LegacyInput";
+#endif
+
         private static UIRoot _;
         public GameObject _root;
 

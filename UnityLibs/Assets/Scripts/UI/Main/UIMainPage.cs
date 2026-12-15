@@ -77,6 +77,11 @@ namespace Game
             {
                 UIMgr.ChangeScene<UIScene3D>();
             };
+
+            BaseView._BtnPopupTips.OnClick = () =>
+            {
+                UIMgr.OpenUI<UITestPopupTipsPage>();
+            };
         }
 
         protected override void OnUI5Close()

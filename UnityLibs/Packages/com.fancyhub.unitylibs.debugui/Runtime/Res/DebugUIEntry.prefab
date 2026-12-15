@@ -61,7 +61,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ed26e1d2830190642acd7c7606af2446, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  Commands: []
+  Commands:
+  - {fileID: 11400000, guid: c35e47c0027cbb344991ffa0fba4d725, type: 2}
 --- !u!1 &6068956063871767239
 GameObject:
   m_ObjectHideFlags: 0
@@ -121,9 +122,32 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8a077c96c57364240a599f10b72e5de6, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  KeyCodeDetector:
+  Legacy_KeyCodeDetector:
     _Enable: 0
     _Result: 
+  Legacy_ShortcutKeyCodes: []
+  Legacy_ShortcutTouchCounts:
+  - TouchCount: 5
+    Events:
+      m_PersistentCalls:
+        m_Calls:
+        - m_Target: {fileID: 7307650587414052118}
+          m_TargetAssemblyTypeName: FH.DebugUI.DebugUIIEntry, fancyhub.debugui
+          m_MethodName: Toggle
+          m_Mode: 1
+          m_Arguments:
+            m_ObjectArgument: {fileID: 0}
+            m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+            m_IntArgument: 0
+            m_FloatArgument: 0
+            m_StringArgument: 
+            m_BoolArgument: 0
+          m_CallState: 2
+  InputSystem_KeyCodeDetector:
+    _Enable: 0
+    _Result: 
+  InputSystem_ShortcutKeyCodes: []
+  InputSystem_ShortcutTouchCounts: []
   ShortcutKeyCodes:
   - KeyCodes: 60000000
     Events:

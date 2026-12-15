@@ -17,7 +17,7 @@ GameObject:
   - component: {fileID: 7477470217105865995}
   - component: {fileID: 5661674015985850211}
   m_Layer: 5
-  m_Name: UIRoot
+  m_Name: UIRoot_LegacyInput
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0

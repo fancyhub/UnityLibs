@@ -1,3 +1,4 @@
+//AutoGen, Don't modify this file
 
 using System;
 using System.Collections.Generic;
@@ -27,8 +28,9 @@ namespace Game
 		public UIButtonView _BtnWebView;
 		public UIButtonView _BtnShare;
 		public UIButtonView _Btn3DScene;
+		public UIButtonView _BtnPopupTips;
 
-        #region AutoGen 1
+        #region AutoGen
         public override string GetPath() { return CPath; }
 
         protected override void _AutoInit()
@@ -52,6 +54,7 @@ namespace Game
 			_BtnWebView = _CreateSub<UIButtonView>(refs.GetGameObject("_BtnWebView"));
 			_BtnShare = _CreateSub<UIButtonView>(refs.GetGameObject("_BtnShare"));
 			_Btn3DScene = _CreateSub<UIButtonView>(refs.GetGameObject("_Btn3DScene"));
+			_BtnPopupTips = _CreateSub<UIButtonView>(refs.GetGameObject("_BtnPopupTips"));
 
         }
 
@@ -72,6 +75,7 @@ namespace Game
 			if( _BtnWebView != null ) { _BtnWebView.Destroy(); _BtnWebView=null;}
 			if( _BtnShare != null ) { _BtnShare.Destroy(); _BtnShare=null;}
 			if( _Btn3DScene != null ) { _Btn3DScene.Destroy(); _Btn3DScene=null;}
+			if( _BtnPopupTips != null ) { _BtnPopupTips.Destroy(); _BtnPopupTips=null;}
 
         }
 

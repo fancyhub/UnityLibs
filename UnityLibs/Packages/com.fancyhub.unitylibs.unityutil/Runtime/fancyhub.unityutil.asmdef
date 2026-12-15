@@ -2,7 +2,8 @@
     "name": "fancyhub.unityutil",
     "rootNamespace": "",
     "references": [
-        "GUID:fd3e1939cfeaae345a28d38349cb6f69"
+        "GUID:fd3e1939cfeaae345a28d38349cb6f69",
+        "GUID:75469ad4d38634e559750d17036d5f7c"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

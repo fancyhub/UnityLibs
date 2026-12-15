@@ -43,7 +43,10 @@ namespace FH.UI
                 }
             }
             if (!ret)
+            {
+                Debug.LogErrorFormat(this, "can't find the obj {0}", key);
                 return null;
+            }
             return ret;
         }
 

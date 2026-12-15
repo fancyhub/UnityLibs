@@ -152,17 +152,14 @@ namespace FH.UI
         protected T _CreateSub<T>(GameObject obj_self) where T : UIBaseView, new()
         {
             if (obj_self == null)
+            {
+                UILog._.E("obj self is null");
                 return null;
-
-            // T ret = UIViewCache.Get<T>(obj_self);
-            // if (ret == null)
-            // {
-            //     ret = new T();
-            //     UIViewCache.Add(obj_self, ret);
-            // }
+            }
+            
             T ret = new T();
             if (ret._Init(obj_self, _res_holder, EUIBaseViewCreateMode.Sub))
-                return ret;
+                return ret;            
             return null;
         }
         protected UIViewCompReference _FindViewReference(string prefab_name)

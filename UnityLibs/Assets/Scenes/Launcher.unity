@@ -123,7 +123,7 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
---- !u!1001 &61199792
+--- !u!1001 &628219128
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
@@ -134,50 +134,6 @@ PrefabInstance:
     - target: {fileID: 62046601810948917, guid: 433194cb6563f9240959a54e7c01ea06, type: 3}
       propertyPath: m_Name
       value: UIRoot
-      objectReference: {fileID: 0}
-    - target: {fileID: 1265412986503165772, guid: 433194cb6563f9240959a54e7c01ea06, type: 3}
-      propertyPath: m_Camera
-      value: 
-      objectReference: {fileID: 963194227}
-    - target: {fileID: 1265412986503165772, guid: 433194cb6563f9240959a54e7c01ea06, type: 3}
-      propertyPath: m_RenderMode
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 1886644295000094630, guid: 433194cb6563f9240959a54e7c01ea06, type: 3}
-      propertyPath: m_ReferenceResolution.x
-      value: 1920
-      objectReference: {fileID: 0}
-    - target: {fileID: 1886644295000094630, guid: 433194cb6563f9240959a54e7c01ea06, type: 3}
-      propertyPath: m_ReferenceResolution.y
-      value: 1080
-      objectReference: {fileID: 0}
-    - target: {fileID: 7477470217105865995, guid: 433194cb6563f9240959a54e7c01ea06, type: 3}
-      propertyPath: m_Enabled
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 7477470217105865995, guid: 433194cb6563f9240959a54e7c01ea06, type: 3}
-      propertyPath: _Offset.Top
-      value: 25
-      objectReference: {fileID: 0}
-    - target: {fileID: 7477470217105865995, guid: 433194cb6563f9240959a54e7c01ea06, type: 3}
-      propertyPath: _Offset.Left
-      value: 25
-      objectReference: {fileID: 0}
-    - target: {fileID: 7477470217105865995, guid: 433194cb6563f9240959a54e7c01ea06, type: 3}
-      propertyPath: _Offset.Mode
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 7477470217105865995, guid: 433194cb6563f9240959a54e7c01ea06, type: 3}
-      propertyPath: _Offset.Right
-      value: 25
-      objectReference: {fileID: 0}
-    - target: {fileID: 7477470217105865995, guid: 433194cb6563f9240959a54e7c01ea06, type: 3}
-      propertyPath: _ShowSafeArea
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 7477470217105865995, guid: 433194cb6563f9240959a54e7c01ea06, type: 3}
-      propertyPath: _Offset.Bottom
-      value: 25
       objectReference: {fileID: 0}
     - target: {fileID: 8894012989249243984, guid: 433194cb6563f9240959a54e7c01ea06, type: 3}
       propertyPath: m_Pivot.x
@@ -452,9 +408,9 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
-    - target: {fileID: 324909640908829695, guid: 312ff180c32b0e24a8f29f617989cd4a, type: 3}
-      propertyPath: m_IsActive
-      value: 0
+    - target: {fileID: 4732884375992379396, guid: 312ff180c32b0e24a8f29f617989cd4a, type: 3}
+      propertyPath: InputSystem_Shortcuts.Array.size
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 6068956063871767239, guid: 312ff180c32b0e24a8f29f617989cd4a, type: 3}
       propertyPath: m_Name
@@ -500,14 +456,6 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 7307650587414052118, guid: 312ff180c32b0e24a8f29f617989cd4a, type: 3}
-      propertyPath: Commands.Array.size
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 7307650587414052118, guid: 312ff180c32b0e24a8f29f617989cd4a, type: 3}
-      propertyPath: Commands.Array.data[0]
-      value: 
-      objectReference: {fileID: 11400000, guid: c35e47c0027cbb344991ffa0fba4d725, type: 2}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -587,7 +535,7 @@ MonoBehaviour:
 SceneRoots:
   m_ObjectHideFlags: 0
   m_Roots:
+  - {fileID: 628219128}
   - {fileID: 1811144036}
-  - {fileID: 61199792}
   - {fileID: 1975162760}
   - {fileID: 2098590055}

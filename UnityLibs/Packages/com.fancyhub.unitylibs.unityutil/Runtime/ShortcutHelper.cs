@@ -7,28 +7,24 @@
 
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
-using System.Text;
 using UnityEngine;
 
 namespace FH
 {
-#if UNITY_EDITOR
+    //记录当前的key 输入
     [System.Serializable]
-#endif
-    public class KeyCodeDetector
+    public class KeyCodeDetector_Legacy
     {
-#if UNITY_EDITOR
         public bool _Enable = false;
         private bool _LastEnable = false;
         private DateTime _StartTime;
 
         public List<KeyCode> _Result = new();
-#endif
-        [Conditional("UNITY_EDITOR")]
+        
+        [System.Diagnostics.Conditional("UNITY_EDITOR")]
+        [System.Diagnostics.Conditional("ENABLE_LEGACY_INPUT_MANAGER")]
         public void Update()
         {
-#if UNITY_EDITOR
             if (!_Enable)
                 return;
 
@@ -54,20 +50,108 @@ namespace FH
                     _Result.Add((KeyCode)p);
                 }
             }
+        }
+    }
+
+    [System.Serializable]
+    public class InputActionDetector_InputSystem
+    {
+        public bool _Enable = false;
+#if UNITY_EDITOR && ENABLE_INPUT_SYSTEM
+        private bool _LastEnable = false;
+        private DateTime _StartTime;
+        public List<UnityEngine.InputSystem.InputActionReference> _Result = new();
+        private readonly List<UnityEngine.InputSystem.InputAction> _ListeningActions = new();
+#endif
+        [System.Diagnostics.Conditional("UNITY_EDITOR")]
+        [System.Diagnostics.Conditional("ENABLE_INPUT_SYSTEM")]
+        public void Update()
+        {
+#if UNITY_EDITOR && ENABLE_INPUT_SYSTEM
+            if (!_Enable)
+            {
+                Stop();
+                return;
+            }
+
+            if (!_LastEnable)
+            {
+                _LastEnable = true;
+                _StartTime = DateTime.Now;
+                _Result.Clear();
+                StartListening();
+            }
+
+            var dt = DateTime.Now - _StartTime;
+            if (dt.TotalMilliseconds > 5000)
+            {
+                _Enable = false;
+                Stop();
+                return;
+            }
 #endif
         }
+
+#if UNITY_EDITOR && ENABLE_INPUT_SYSTEM
+        private void StartListening()
+        {
+            var seenActions = new HashSet<string>();
+            foreach (var guid in UnityEditor.AssetDatabase.FindAssets("t:InputActionAsset"))
+            {
+                string path = UnityEditor.AssetDatabase.GUIDToAssetPath(guid);
+                foreach (var asset in UnityEditor.AssetDatabase.LoadAllAssetsAtPath(path))
+                {
+                    if (!(asset is UnityEngine.InputSystem.InputActionReference reference) ||
+                        (reference.hideFlags & HideFlags.HideInHierarchy) != 0 ||
+                        reference.action == null ||
+                        !seenActions.Add(path + ":" + reference.action.id))
+                        continue;
+
+                    var action = reference.action.Clone();
+                    action.performed += _ =>
+                    {
+                        if (_Enable)
+                            _Result.Add(reference);
+                    };
+
+                    try
+                    {
+                        action.Enable();
+                        _ListeningActions.Add(action);
+                    }
+                    catch (Exception ex)
+                    {
+                        action.Dispose();
+                        Debug.LogWarning($"Unable to monitor input action {reference.name}: {ex.Message}");
+                    }
+                }
+            }
+        }
+
+        public void Stop()
+        {
+            _Enable = false;
+            _LastEnable = false;
+            foreach (var action in _ListeningActions)
+            {
+                action.Disable();
+                action.Dispose();
+            }
+            _ListeningActions.Clear();
+        }
+#endif
     }
 
     public class ShortcutHelper : MonoBehaviour
     {
-        public KeyCodeDetector KeyCodeDetector;
-
+        
         [System.Serializable]
-        public class ShortcutKeyCode
+        public class ShortcutKeyCode_Legacy
         {
             public KeyCode[] KeyCodes;
             public UnityEngine.Events.UnityEvent Events;
 
+            [System.Diagnostics.Conditional("ENABLE_LEGACY_INPUT_MANAGER")]
             public void Update()
             {
                 if (KeyCodes == null || KeyCodes.Length == 0)
@@ -82,36 +166,109 @@ namespace FH
                 Events.Invoke();
             }
         }
+
         [System.Serializable]
-        public class ShortcutTouchCount
+        public class ShortcutTouchCount_Legacy
         {
             public int TouchCount;
             public UnityEngine.Events.UnityEvent Events;
+            [System.Diagnostics.Conditional("ENABLE_LEGACY_INPUT_MANAGER")]
             public void Update()
             {
                 if (TouchCount <= 0)
                     return;
-                if(Input.touchCount==TouchCount)
+                if (Input.touchCount == TouchCount)
                     Events.Invoke();
             }
         }
 
-        public List<ShortcutKeyCode> ShortcutKeyCodes = new();
-        public List<ShortcutTouchCount> ShortcutTouchCounts = new();
+#if ENABLE_INPUT_SYSTEM
+        [System.Serializable]
+        public class Shortcut_InputSystem
+        {
+            public UnityEngine.InputSystem.InputActionReference Action;
+            public UnityEngine.Events.UnityEvent Events;
+
+            private UnityEngine.InputSystem.InputAction _action;
+
+            internal void Enable()
+            {
+                if (_action != null || Action == null || Action.action == null)
+                    return;
+
+                // 独立启停，避免影响其他使用同一 Input Action 的对象。
+                _action = Action.action.Clone();
+                _action.performed += OnPerformed;
+                _action.Enable();
+            }
+
+            internal void Disable()
+            {
+                if (_action == null)
+                    return;
+
+                _action.performed -= OnPerformed;
+                _action.Disable();
+                _action.Dispose();
+                _action = null;
+            }
+
+            private void OnPerformed(UnityEngine.InputSystem.InputAction.CallbackContext context)
+            {
+                Events?.Invoke();
+            }
+        }
+#endif
+
+        public KeyCodeDetector_Legacy Legacy_KeyCodeDetector;
+        public List<ShortcutKeyCode_Legacy> Legacy_ShortcutKeyCodes = new();
+        public List<ShortcutTouchCount_Legacy> Legacy_ShortcutTouchCounts = new();
+
+        [UnityEngine.Space(10)]
+        public InputActionDetector_InputSystem InputSystem_ActionInputDetector;
+#if ENABLE_INPUT_SYSTEM
+        public List<Shortcut_InputSystem> InputSystem_Shortcuts = new();
+        private readonly List<Shortcut_InputSystem> _ActiveInputSystemShortcuts = new();
+
+        private void OnEnable()
+        {
+            foreach (var shortcut in InputSystem_Shortcuts)
+            {
+                if (shortcut == null)
+                    continue;
+
+                shortcut.Enable();
+                _ActiveInputSystemShortcuts.Add(shortcut);
+            }
+        }
+
+        private void OnDisable()
+        {
+#if UNITY_EDITOR
+            InputSystem_ActionInputDetector?.Stop();
+#endif
+            foreach (var shortcut in _ActiveInputSystemShortcuts)
+                shortcut.Disable();
+
+            _ActiveInputSystemShortcuts.Clear();
+        }
+#endif
 
         public void Update()
         {
-            KeyCodeDetector?.Update();
-
-            foreach (var p in ShortcutKeyCodes)
+            Legacy_KeyCodeDetector?.Update();
+            foreach (var p in Legacy_ShortcutKeyCodes)
             {
                 p.Update();
             }
 
-            foreach (var p in ShortcutTouchCounts)
+            foreach (var p in Legacy_ShortcutTouchCounts)
             {
                 p.Update();
             }
+
+            InputSystem_ActionInputDetector?.Update();
+
         }
     }
 }

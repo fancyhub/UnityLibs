@@ -4,10 +4,11 @@
  * Title   : 
  * Desc    : 
 *************************************************************************************/
+
+
 using UnityEngine;
 using UnityEngine.EventSystems;
 using System.Collections.Generic;
-using System.Diagnostics;
 
 namespace FH.UI
 {
@@ -17,7 +18,7 @@ namespace FH.UI
     /// </summary>
     public class UIObjFinder : MonoBehaviour
     {
-        [Conditional("UNITY_EDITOR")]
+        [System.Diagnostics.Conditional("UNITY_EDITOR")]
         public static void Show()
         {
 #if UNITY_EDITOR
@@ -34,10 +35,7 @@ namespace FH.UI
 #endif
         }
 
-#if UNITY_EDITOR
         private static UIObjFinder _;
-
-        public List<RaycastResult> _ray_list;
         public HashSet<string> IgnoreNames = new HashSet<string>()
         {
             //"ScreenArea"
@@ -45,12 +43,11 @@ namespace FH.UI
 
         public void Awake()
         {
-            
             _ = this;
         }
 
-        
-
+#if UNITY_EDITOR
+        private List<RaycastResult> _ray_list;
         public void LateUpdate()
         {
             //1. 检查
@@ -97,20 +94,21 @@ namespace FH.UI
         }
 
         //InputSystem
-        //public bool _get_mouse_input(out Vector3 pos)
-        //{
-        //    pos = Vector3.zero;
-        //    var m = UnityEngine.InputSystem.Mouse.current;
-        //    if (m == null)
-        //        return false;
-        //    if (m.middleButton.wasPressedThisFrame)
-        //    {
-        //        pos = m.position.ReadValue();
-        //        return true;
-        //    }
-        //    return false;
-        //}
-
+#if ENABLE_INPUT_SYSTEM
+        public bool _get_mouse_input(out Vector3 pos)
+        {
+            pos = Vector3.zero;
+            var m = UnityEngine.InputSystem.Mouse.current;
+            if (m == null)
+                return false;
+            if (m.middleButton.wasPressedThisFrame)
+            {
+                pos = m.position.ReadValue();
+                return true;
+            }
+            return false;
+        }
+#else
         public bool _get_mouse_input(out Vector3 pos)
         {
             pos = Vector3.zero;
@@ -120,6 +118,7 @@ namespace FH.UI
             pos = Input.mousePosition;
             return true;
         }
+#endif
 #endif
     }
 }
