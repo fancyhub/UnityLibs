@@ -12,7 +12,7 @@ using UnityEngine;
 namespace FH.BatchUI
 {
     /// <summary>A Sprite graphic rendered by a BatchCanvas.</summary>
-    [AddComponentMenu("FancyHub/Batch UI/Batch Image")]
+    [AddComponentMenu("fancyhub/Batch UI/Batch Image")]
     public partial class BatchImage : BatchGraphic
     {
         public enum ImageType { Simple, Sliced, Filled, Circle }

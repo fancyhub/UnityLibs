@@ -19,7 +19,7 @@ namespace FH.BatchUI
     [ExecuteAlways]
     [DisallowMultipleComponent]
     [RequireComponent(typeof(RectTransform))]
-    [AddComponentMenu("FancyHub/Batch UI/Batch Canvas")]
+    [AddComponentMenu("fancyhub/Batch UI/Batch Canvas")]
     public sealed partial class BatchCanvas : UIBehaviour, ICanvasElement
     {
 #if ENABLE_PROFILER

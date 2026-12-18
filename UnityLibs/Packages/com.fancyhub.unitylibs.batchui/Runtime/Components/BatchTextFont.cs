@@ -11,7 +11,7 @@ using UnityEngine;
 namespace FH.BatchUI
 {
     /// <summary>A shared font reference that can be overridden at runtime.</summary>
-    [CreateAssetMenu(fileName = "BatchTextFont", menuName = "FancyHub/Batch UI/Text Font")]
+    [CreateAssetMenu(fileName = "BatchTextFont", menuName = "fancyhub/Batch UI/Text Font")]
     public sealed class BatchTextFont : ScriptableObject
     {
         [SerializeField] private Font m_Font;

@@ -13,7 +13,7 @@ using UnityEngine.UI;
 namespace FH.BatchUI
 {
     /// <summary>Legacy Unity Font text rendered by a BatchCanvas.</summary>
-    [AddComponentMenu("FancyHub/Batch UI/Batch Text")]
+    [AddComponentMenu("fancyhub/Batch UI/Batch Text")]
     public sealed partial class BatchText : BatchGraphic
     {
         [SerializeField] private BatchTextFont m_Font;

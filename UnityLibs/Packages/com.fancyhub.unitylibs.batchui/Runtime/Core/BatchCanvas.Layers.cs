@@ -90,9 +90,6 @@ namespace FH.BatchUI
         [SerializeField, Tooltip("Shared layer configuration. Layer order determines draw order.")]
         private BatchCanvasLayerConfig m_LayerConfig;
 
-        // Retain layers from existing canvases until they are migrated to an asset.
-        [SerializeField, HideInInspector] private List<LayerDefinition> m_Layers = new List<LayerDefinition>();
-
         public BatchCanvasLayerConfig layerConfig => m_LayerConfig;
 
         // A value copy keeps the active layer state independent of serialized
@@ -116,12 +113,12 @@ namespace FH.BatchUI
         private IReadOnlyList<LayerDefinition> m_RuntimeLayerView;
 
         /// <summary>Live configuration in edit mode, a fixed snapshot during play.</summary>
-        public IReadOnlyList<LayerDefinition> layers
+        private IReadOnlyList<LayerDefinition> layers
         {
             get
             {
 #if UNITY_EDITOR
-                if (!Application.isPlaying) return GetEditorLayerView();
+                if (!Application.isPlaying) return GetSourceLayers();
                 RefreshPlaySession();
 #endif
                 if (m_RuntimeLayerView == null) m_RuntimeLayerView = CreateLayerSnapshot();
@@ -144,7 +141,7 @@ namespace FH.BatchUI
 
         private IReadOnlyList<LayerDefinition> GetSourceLayers()
         {
-            return m_LayerConfig != null ? m_LayerConfig.layers : m_Layers;
+            return m_LayerConfig != null ? m_LayerConfig.layers : Array.Empty<LayerDefinition>();
         }
 
 #if !UNITY_EDITOR

@@ -10,7 +10,7 @@ using UnityEngine;
 namespace FH.BatchUI
 {
     /// <summary>Single-line text made from sprites in one atlas texture page.</summary>
-    [AddComponentMenu("FancyHub/Batch UI/Batch Image Text")]
+    [AddComponentMenu("fancyhub/Batch UI/Batch Image Text")]
     public sealed partial class BatchImageText : BatchGraphic
     {
         public enum HorizontalAlignment { Left, Center, Right }

@@ -10,7 +10,7 @@ using UnityEngine;
 
 namespace FH.BatchUI
 {
-    [CreateAssetMenu(fileName = "BatchCanvasLayerConfig", menuName = "FancyHub/Batch UI/Canvas Layer Config")]
+    [CreateAssetMenu(fileName = "BatchCanvasLayerConfig", menuName = "fancyhub/Batch UI/Canvas Layer Config")]
     public sealed class BatchCanvasLayerConfig : ScriptableObject
     {
         [SerializeField] private List<BatchCanvas.LayerDefinition> m_Layers = new List<BatchCanvas.LayerDefinition> { new BatchCanvas.LayerDefinition() };

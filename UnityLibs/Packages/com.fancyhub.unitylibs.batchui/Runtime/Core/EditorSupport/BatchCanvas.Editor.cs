@@ -6,7 +6,6 @@
 *************************************************************************************/
 
 #if UNITY_EDITOR
-using System.Collections.Generic;
 using UnityEngine;
 
 namespace FH.BatchUI
@@ -15,23 +14,9 @@ namespace FH.BatchUI
     {
         private bool m_ConfigurationDirty;
         private HierarchyObserver m_HierarchyObserver;
-        private List<LayerDefinition> m_ViewSource;
-        private IReadOnlyList<LayerDefinition> m_EditorLayerView;
         private int m_SnapshotSession = -1;
         private BatchCanvasLayerConfig m_ObservedConfig;
         private int m_ObservedConfigRevision;
-
-        private IReadOnlyList<LayerDefinition> GetEditorLayerView()
-        {
-            if (m_LayerConfig != null) return m_LayerConfig.layers;
-            if (m_Layers == null) m_Layers = new List<LayerDefinition>();
-            if (m_EditorLayerView == null || !ReferenceEquals(m_ViewSource, m_Layers))
-            {
-                m_ViewSource = m_Layers;
-                m_EditorLayerView = m_Layers.AsReadOnly();
-            }
-            return m_EditorLayerView;
-        }
 
         private void RefreshPlaySession()
         {

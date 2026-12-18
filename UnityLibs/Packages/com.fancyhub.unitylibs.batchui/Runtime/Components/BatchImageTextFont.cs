@@ -256,7 +256,7 @@ namespace FH.BatchUI
     }
 
     /// <summary>Maps individual Unicode characters to sprites for BatchImageText.</summary>
-    [CreateAssetMenu(fileName = "BatchImageTextFont", menuName = "FancyHub/Batch UI/Image Text Font")]
+    [CreateAssetMenu(fileName = "BatchImageTextFont", menuName = "fancyhub/Batch UI/Image Text Font")]
     public sealed partial class BatchImageTextFont : ScriptableObject
     {
         [Serializable]

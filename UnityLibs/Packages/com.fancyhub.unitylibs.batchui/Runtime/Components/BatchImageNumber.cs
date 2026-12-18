@@ -13,7 +13,7 @@ using UnityEngine.Serialization;
 namespace FH.BatchUI
 {
     /// <summary>Sprite integer with a manually previewable transition and optional rolling digits.</summary>
-    [AddComponentMenu("FancyHub/Batch UI/Batch Image Number")]
+    [AddComponentMenu("fancyhub/Batch UI/Batch Image Number")]
     public sealed partial class BatchImageNumber : BatchGraphic
     {
         public enum HorizontalAlignment { Left, Center, Right }
