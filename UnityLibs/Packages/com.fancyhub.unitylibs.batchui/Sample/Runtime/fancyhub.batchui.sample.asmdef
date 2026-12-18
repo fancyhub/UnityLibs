@@ -1,0 +1,15 @@
+{
+  "name": "fancyhub.batchui.sample",
+  "references": [
+    "fancyhub.batchui"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

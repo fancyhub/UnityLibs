@@ -28,6 +28,21 @@ namespace Game
                     UITagRule = FH.UI.EUITagRuleType.FullScreenPage,
                 });
             };
+
+            BaseView._BatchHud.ExtSetGameObjectActive(true);
+            BaseView._NormalHud.ExtSetGameObjectActive(false);
+
+            BaseView._BtnBatchHud.OnClick = () =>
+            {
+                BaseView._BatchHud.ExtSetGameObjectActive(true);
+                BaseView._NormalHud.ExtSetGameObjectActive(false);
+            };
+
+            BaseView._BtnNormalHud.OnClick = () =>
+            {
+                BaseView._BatchHud.ExtSetGameObjectActive(false);
+                BaseView._NormalHud.ExtSetGameObjectActive(true);
+            };
         }
 
         protected override void OnUI5Close()

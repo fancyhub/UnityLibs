@@ -1,0 +1,15 @@
+{
+  "name": "com.fancyhub.unitylibs.batchui",
+  "version": "1.0.0",
+  "displayName": "[fancyhub] Batch UI",
+  "description": "batch ui ",
+  "unity": "2022.3",
+  "keywords": [],
+  "author": {
+    "name": "fancyhub",
+    "email": "fancy113@msn.com",
+    "url": "https://github.com/fancyhub/UnityLibs"
+  },
+  "dependencies": {
+  }
+}

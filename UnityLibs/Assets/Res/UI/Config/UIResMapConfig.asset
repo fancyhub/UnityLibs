@@ -83,6 +83,12 @@ MonoBehaviour:
     - name: PermissionItem
       dir: 
       ext: .prefab
+    - name: PopupTiIptem
+      dir: 
+      ext: .prefab
+    - name: PopupTip
+      dir: 
+      ext: .prefab
     - name: SceneItem
       dir: 
       ext: .prefab
@@ -93,6 +99,9 @@ MonoBehaviour:
       dir: 
       ext: .prefab
     - name: TestPermission
+      dir: 
+      ext: .prefab
+    - name: TestPopupTips
       dir: 
       ext: .prefab
     - name: TestScene

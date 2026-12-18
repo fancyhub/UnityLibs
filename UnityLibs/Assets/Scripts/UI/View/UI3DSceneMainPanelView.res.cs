@@ -15,7 +15,11 @@ namespace Game
         public  const string CPath = "Assets/Res/UI/Prefab/3DSceneMainPanel.prefab";
 
 		public UnityEngine.RectTransform _3DSceneMainPanel;
+		public UnityEngine.RectTransform _BatchHud;
+		public UnityEngine.RectTransform _NormalHud;
 		public UIButtonView _BtnClose;
+		public UIButtonView _BtnNormalHud;
+		public UIButtonView _BtnBatchHud;
 		public UIButtonView _BtnGroupDialog;
 
         #region AutoGen
@@ -29,7 +33,11 @@ namespace Game
                 return;
 
 			_3DSceneMainPanel = refs.Get<UnityEngine.RectTransform>("_3DSceneMainPanel");
+			_BatchHud = refs.Get<UnityEngine.RectTransform>("_BatchHud");
+			_NormalHud = refs.Get<UnityEngine.RectTransform>("_NormalHud");
 			_BtnClose = _CreateSub<UIButtonView>(refs.GetGameObject("_BtnClose"));
+			_BtnNormalHud = _CreateSub<UIButtonView>(refs.GetGameObject("_BtnNormalHud"));
+			_BtnBatchHud = _CreateSub<UIButtonView>(refs.GetGameObject("_BtnBatchHud"));
 			_BtnGroupDialog = _CreateSub<UIButtonView>(refs.GetGameObject("_BtnGroupDialog"));
 
         }
@@ -39,6 +47,8 @@ namespace Game
             base._AutoDestroy();
 
 			if( _BtnClose != null ) { _BtnClose.Destroy(); _BtnClose=null;}
+			if( _BtnNormalHud != null ) { _BtnNormalHud.Destroy(); _BtnNormalHud=null;}
+			if( _BtnBatchHud != null ) { _BtnBatchHud.Destroy(); _BtnBatchHud=null;}
 			if( _BtnGroupDialog != null ) { _BtnGroupDialog.Destroy(); _BtnGroupDialog=null;}
 
         }

@@ -29,8 +29,8 @@ namespace FH.UI
 
             Vector2 size = Vector2.Scale(content.rect.size, content.localScale);
             Vector2 pivot = content.pivot;
-            var corners = new Vector3[4];
-            target.GetWorldCorners(corners);
+            
+            target.GetWorldCorners(_SRectWorldCorners);
             var targetCanvas = target.GetComponentInParent<Canvas>();
             var targetRootCanvas = targetCanvas != null ? targetCanvas.rootCanvas : null;
             var targetCamera = targetRootCanvas != null && targetRootCanvas.renderMode != RenderMode.ScreenSpaceOverlay
@@ -38,9 +38,9 @@ namespace FH.UI
             canvas = canvas.rootCanvas;
             var contentCamera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
 
-            Vector2 targetMinScreen = RectTransformUtility.WorldToScreenPoint(targetCamera, corners[0]);
-            Vector2 targetMaxScreen = RectTransformUtility.WorldToScreenPoint(targetCamera, corners[2]);
-            Vector2 targetCenter = RectTransformUtility.WorldToScreenPoint(targetCamera, (corners[0] + corners[2]) * 0.5f);
+            Vector2 targetMinScreen = RectTransformUtility.WorldToScreenPoint(targetCamera, _SRectWorldCorners[0]);
+            Vector2 targetMaxScreen = RectTransformUtility.WorldToScreenPoint(targetCamera, _SRectWorldCorners[2]);
+            Vector2 targetCenter = RectTransformUtility.WorldToScreenPoint(targetCamera, (_SRectWorldCorners[0] + _SRectWorldCorners[2]) * 0.5f);
             if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, targetMinScreen, contentCamera, out var targetMin) ||
                 !RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, targetMaxScreen, contentCamera, out var targetMax) ||
                 !RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, Vector2.zero, contentCamera, out var viewMin) ||

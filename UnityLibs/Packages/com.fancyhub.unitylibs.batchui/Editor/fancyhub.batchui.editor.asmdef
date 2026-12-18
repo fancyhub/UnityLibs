@@ -1,0 +1,9 @@
+{
+    "name": "fancyhub.batchui.editor",
+    "references": [
+        "fancyhub.batchui"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ]
+}

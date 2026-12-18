@@ -1,0 +1,51 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a0336e5c70494fd1a59d76b70836f7cc, type: 3}
+  m_Name: ImageTextFont
+  m_EditorClassIdentifier: 
+  m_Characters:
+  - m_Character: 0
+    m_Sprite: {fileID: 21300000, guid: cf4f176c5452abd49887b333ceae64b0, type: 3}
+  - m_Character: 1
+    m_Sprite: {fileID: 21300000, guid: 01d85b5e4ef44d54aada95d37f6c47d0, type: 3}
+  - m_Character: 2
+    m_Sprite: {fileID: 21300000, guid: c4ba439685720d44b99a9559ef26374e, type: 3}
+  - m_Character: 3
+    m_Sprite: {fileID: 21300000, guid: 38c59a78df20992449460fc22ebc51d4, type: 3}
+  - m_Character: 4
+    m_Sprite: {fileID: 21300000, guid: a9fb8f5de5ef6d44db522c47297a9ce6, type: 3}
+  - m_Character: 5
+    m_Sprite: {fileID: 21300000, guid: a3ce0ccd9d7f2394399d4ac7253a6ccd, type: 3}
+  - m_Character: 6
+    m_Sprite: {fileID: 21300000, guid: 3bf46463ca76be0429d07132e0a7f5a4, type: 3}
+  - m_Character: 7
+    m_Sprite: {fileID: 21300000, guid: ce1e435e40400574b9c3a7cfa3d62355, type: 3}
+  - m_Character: 8
+    m_Sprite: {fileID: 21300000, guid: 2903e73a92d1f0346903e22802323aca, type: 3}
+  - m_Character: 9
+    m_Sprite: {fileID: 21300000, guid: b7ef215ab2d92c646b5551358294e2ad, type: 3}
+  - m_Character: .
+    m_Sprite: {fileID: 21300000, guid: 61c70134655853c47b57d6d70f35254f, type: 3}
+  - m_Character: '-'
+    m_Sprite: {fileID: 21300000, guid: 5d9030bccdfda4140bdeb147a9ca40d7, type: 3}
+  - m_Character: +
+    m_Sprite: {fileID: 21300000, guid: a671d3e55f11bd440b6fc156973dec14, type: 3}
+  - m_Character: F
+    m_Sprite: {fileID: 21300000, guid: c844f58c18593a742a487c2321ff3c01, type: 3}
+  - m_Character: P
+    m_Sprite: {fileID: 21300000, guid: 26153cd3c94fbb74bb84c9c947ab7717, type: 3}
+  - m_Character: S
+    m_Sprite: {fileID: 21300000, guid: 6e0e8d0272dd4534ab767b49c9ce089e, type: 3}
+  - m_Character: s
+    m_Sprite: {fileID: 21300000, guid: 966bbbf1f756b70499f2253f4afd21fc, type: 3}
+  - m_Character: m
+    m_Sprite: {fileID: 21300000, guid: 57a887f1369a65140ae4115cfba40eb0, type: 3}
