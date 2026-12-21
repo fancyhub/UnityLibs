@@ -11,40 +11,42 @@ using UnityEngine.UI;
 
 namespace FH.BatchUI
 {
+    /// <summary>Resources used by BatchCanvas to select a layer.</summary>
+    public readonly struct GraphicLayerDefine
+    {
+        public readonly LayerType type;
+        public readonly int layerIndex;
+        // The material explicitly assigned to the graphic; null inherits the layer's material.
+        public readonly Material material;
+        public readonly Sprite sprite;
+        public readonly BatchTextFont font;
+
+        public GraphicLayerDefine(int layerIndex, Sprite sprite, Material material)
+        {
+            type = LayerType.Atlas;
+            this.layerIndex = layerIndex;
+            this.material = material;
+            this.sprite = sprite;
+            font = null;
+        }
+
+        public GraphicLayerDefine(int layerIndex, BatchTextFont font, Material material)
+        {
+            type = LayerType.Font;
+            this.layerIndex = layerIndex;
+            this.material = material;
+            sprite = null;
+            this.font = font;
+        }
+    }
+
     /// <summary>Common state and change notifications for a batched UI element.</summary>
     [ExecuteAlways]
     [DisallowMultipleComponent]
     [RequireComponent(typeof(RectTransform))]
     public abstract partial class BatchGraphic : UIBehaviour
     {
-        /// <summary>Resources used by BatchCanvas to select a layer.</summary>
-        public readonly struct LayerResources
-        {
-            public readonly BatchCanvas.LayerType type;
-            public readonly int layerIndex;
-            // The material explicitly assigned to the graphic; null inherits the layer's material.
-            public readonly Material material;
-            public readonly Sprite sprite;
-            public readonly BatchTextFont font;
 
-            public LayerResources(int layerIndex, Sprite sprite, Material material)
-            {
-                type = BatchCanvas.LayerType.Atlas;
-                this.layerIndex = layerIndex;
-                this.material = material;
-                this.sprite = sprite;
-                font = null;
-            }
-
-            public LayerResources(int layerIndex, BatchTextFont font, Material material)
-            {
-                type = BatchCanvas.LayerType.Font;
-                this.layerIndex = layerIndex;
-                this.material = material;
-                sprite = null;
-                this.font = font;
-            }
-        }
         [SerializeField, InspectorName("Color")] protected Color m_Color = Color.white;
         [SerializeField] private Material m_Material;
         [SerializeField, Tooltip("-1 selects the first matching layer; otherwise this is the BatchCanvas layer index.")]
@@ -77,8 +79,9 @@ namespace FH.BatchUI
 
         protected internal abstract void Draw(BatchMeshRenderer renderer);
         protected internal virtual void PrepareForRender() { }
+        internal virtual void OnBatchCanvasChanged() { }
 
-        protected internal virtual bool TryGetLayerResources(out LayerResources resources)
+        protected internal virtual bool TryGetLayerResources(out GraphicLayerDefine resources)
         {
             resources = default;
             return false;
@@ -121,10 +124,12 @@ namespace FH.BatchUI
         {
             m_DataDirty = true;
             if (isActiveAndEnabled && m_BatchCanvas != null)
-                m_BatchCanvas.NotifyChanged(this, BatchGraphicChange.PossibleLayerChange);
+                m_BatchCanvas.NotifyResourcesChanged(this);
         }
 
         /// <summary>Compatibility alias for resource changes that may affect the layer.</summary>
         public virtual void SetMaterialDirty() { SetLayerDirty(); }
+
+        public virtual void FlushLayout() { }
     }
 }

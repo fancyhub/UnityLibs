@@ -17,13 +17,13 @@ using Unity.Profiling;
 namespace FH.BatchUI
 {
     /// <summary>One local-space quad corner, including its individual color.</summary>
-    public readonly struct QuadPoint
+    public readonly struct QuadVetex
     {
         public readonly Vector2 position;
         public readonly Vector2 uv;
         public readonly Color32 color;
 
-        public QuadPoint(Vector2 position, Vector2 uv, Color32 color)
+        public QuadVetex(Vector2 position, Vector2 uv, Color32 color)
         {
             this.position = position;
             this.uv = uv;
@@ -34,14 +34,14 @@ namespace FH.BatchUI
     /// <summary>A local-space quad whose corners can have different colors.</summary>
     public readonly struct Quad
     {
-        public readonly QuadPoint point0, point1, point2, point3;
+        public readonly QuadVetex point0, point1, point2, point3;
 
         // These convenience properties describe the diagonal of a rectangular quad.
         public Rect rect => new Rect(point0.position.x, point0.position.y, point2.position.x - point0.position.x, point2.position.y - point0.position.y);
         public Vector4 uv => new Vector4(point0.uv.x, point0.uv.y, point2.uv.x, point2.uv.y);
 
         /// <summary>Points must follow the mesh's clockwise winding order.</summary>
-        public Quad(QuadPoint point0, QuadPoint point1, QuadPoint point2, QuadPoint point3)
+        public Quad(QuadVetex point0, QuadVetex point1, QuadVetex point2, QuadVetex point3)
         {
             this.point0 = point0;
             this.point1 = point1;
@@ -51,19 +51,19 @@ namespace FH.BatchUI
 
         public Quad(Rect rect, Vector4 uv, Color32 color)
         {
-            point0 = new QuadPoint(new Vector2(rect.xMin, rect.yMin), new Vector2(uv.x, uv.y), color);
-            point1 = new QuadPoint(new Vector2(rect.xMin, rect.yMax), new Vector2(uv.x, uv.w), color);
-            point2 = new QuadPoint(new Vector2(rect.xMax, rect.yMax), new Vector2(uv.z, uv.w), color);
-            point3 = new QuadPoint(new Vector2(rect.xMax, rect.yMin), new Vector2(uv.z, uv.y), color);
+            point0 = new QuadVetex(new Vector2(rect.xMin, rect.yMin), new Vector2(uv.x, uv.y), color);
+            point1 = new QuadVetex(new Vector2(rect.xMin, rect.yMax), new Vector2(uv.x, uv.w), color);
+            point2 = new QuadVetex(new Vector2(rect.xMax, rect.yMax), new Vector2(uv.z, uv.w), color);
+            point3 = new QuadVetex(new Vector2(rect.xMax, rect.yMin), new Vector2(uv.z, uv.y), color);
         }
 
         public Quad(ReadOnlySpan<Vector2> positions, ReadOnlySpan<Vector2> uvs, Color32 color)
         {
             if (positions.Length < 4 || uvs.Length < 4) throw new ArgumentException("Four positions and UVs are required.");
-            point0 = new QuadPoint(positions[0], uvs[0], color);
-            point1 = new QuadPoint(positions[1], uvs[1], color);
-            point2 = new QuadPoint(positions[2], uvs[2], color);
-            point3 = new QuadPoint(positions[3], uvs[3], color);
+            point0 = new QuadVetex(positions[0], uvs[0], color);
+            point1 = new QuadVetex(positions[1], uvs[1], color);
+            point2 = new QuadVetex(positions[2], uvs[2], color);
+            point3 = new QuadVetex(positions[3], uvs[3], color);
         }
     }
 
@@ -174,7 +174,7 @@ namespace FH.BatchUI
 
         // All source points lie in the graphic's XY plane. Include transformed Z
         // in the bounds while writing, avoiding a second pass over the buffer.
-        private Vertex TransformVertex(in QuadPoint point, in Matrix4x4 matrix)
+        private Vertex TransformVertex(in QuadVetex point, in Matrix4x4 matrix)
         {
             float x = point.position.x, y = point.position.y;
             Vector3 position = new Vector3(
@@ -255,17 +255,20 @@ namespace FH.BatchUI
             m_MeshCapacity = capacity;
         }
 
-        /// <summary>Releases the owned mesh and vertex buffer. Safe to call more than once.</summary>
-        public void Dispose() { Dispose(false); }
 
-        internal void Dispose(bool immediate)
+        public void Dispose() => Destroy();
+
+        internal void Destroy(bool immediate = false)
         {
-            if (m_Disposed) return;
+            if (m_Disposed)
+                return;
             m_Disposed = true;
             if (m_Mesh != null)
             {
-                if (!immediate && Application.isPlaying) UnityEngine.Object.Destroy(m_Mesh);
-                else UnityEngine.Object.DestroyImmediate(m_Mesh);
+                if (immediate || !Application.isPlaying)
+                    UnityEngine.Object.DestroyImmediate(m_Mesh);
+                else
+                    UnityEngine.Object.Destroy(m_Mesh);
             }
             m_Mesh = null;
             m_MeshCapacity = 0;
@@ -298,7 +301,8 @@ namespace FH.BatchUI
         internal bool TryResizeForNextFrame()
         {
             if (!m_ResizePending) return true;
-            if (Application.isPlaying && Time.frameCount == m_OverflowFrame) return false;
+            if (Application.isPlaying && Time.frameCount == m_OverflowFrame)
+                return false;
 
             int required = (int)Math.Min(m_RequiredVertices, m_MaxVertices);
             int capacity = Math.Min(m_MaxVertices, Mathf.NextPowerOfTwo(required));

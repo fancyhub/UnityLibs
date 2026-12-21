@@ -1,139 +1,159 @@
 /*************************************************************************************
  * Author  : cunyu.fan
  * Time    : 2026/12/17
- * Title   : 
- * Desc    : 
+ * Title   :
+ * Desc    :
 *************************************************************************************/
 
-using System.Collections.Generic;
+using System;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
-#if ENABLE_PROFILER
-using Unity.Profiling;
-#endif
 
 namespace FH.BatchUI
 {
-    /// <summary>Bridges Unity canvas updates and graphic notifications to BatchCanvasCore.</summary>
+    /// <summary>Connects Unity canvas updates and graphic changes to the batch data manager.</summary>
     [ExecuteAlways]
     [DisallowMultipleComponent]
     [RequireComponent(typeof(RectTransform))]
     [AddComponentMenu("fancyhub/Batch UI/Batch Canvas")]
     public sealed partial class BatchCanvas : UIBehaviour, ICanvasElement
     {
-#if ENABLE_PROFILER
-        private static readonly ProfilerMarker RebuildMarker = new ProfilerMarker("BatchUI.Rebuild");
-        private static readonly ProfilerMarker CheckGraphicsMarker = new ProfilerMarker("BatchUI.CheckGraphics");
-        private static readonly ProfilerMarker HierarchyMarker = new ProfilerMarker("BatchUI.CollectHierarchy");
-#endif
+        [SerializeField, Tooltip("Shared layer configuration. Layer order determines draw order.")]
+        private BatchCanvasLayerConfig m_LayerConfig;
 
-        private readonly BatchCanvasCore m_Core = new BatchCanvasCore();
-        private readonly List<BatchGraphic> m_CheckScratch = new List<BatchGraphic>();
-        private bool m_CheckingDirtyGraphics;
+        private BatchCanvasDataMgr _LayerMgr;
         private Canvas m_Canvas;
-        private bool m_Dirty;
-        private bool m_DeferredRegistration;
-        private bool m_RenderOrderDirty;
+        [NonSerialized] private bool m_EventsRegistered;
+        private bool m_Updating;
+        private bool m_RenderOrderDirty = true;
         private bool m_UpdatingRenderOrder;
-        private bool m_EnablePending;
+        private int m_FontTextureRevision;
+        private Canvas.WillRenderCanvases m_PreRenderHandler;
+        private Action<Font> m_FontRebuiltHandler;
+        private Action<BatchTextFont> m_FontChangedHandler;
 
-        // Implementations live in EditorSupport and disappear in Player builds.
+        public BatchCanvasLayerConfig layerConfig => m_LayerConfig;
+        internal int fontTextureRevision => m_FontTextureRevision;
+
         partial void TrackEditorLayers();
         partial void UntrackEditorLayers();
         partial void PrepareEditorUpdate();
-        partial void CheckEditorGraphic(BatchGraphic graphic, ref bool skip);
+        partial void CheckEditorGraphic(BatchGraphic graphic, ref bool skip, ref bool resourcesChanged);
+
+        private BatchCanvasDataMgr LayerMgr
+        {
+            get
+            {
+                if (_LayerMgr == null)
+                {
+                    _LayerMgr = new BatchCanvasDataMgr((RectTransform)transform);
+                    if (!isActiveAndEnabled) _LayerMgr.SetVisible(false);
+                    TrackEditorLayers();
+                }
+                return _LayerMgr;
+            }
+        }
 
         protected override void OnEnable()
         {
             base.OnEnable();
-            TrackEditorLayers();
-            m_Core.active = true;
+            RegisterEvents();
             m_Canvas = FindCanvas(transform);
-            Canvas.preWillRenderCanvases -= OnPreWillRenderCanvases;
-            Canvas.preWillRenderCanvases += OnPreWillRenderCanvases;
-            m_EnablePending = true;
+            LayerMgr.SetVisible(true);
+            LayerMgr.MarkAllDirty();
         }
 
         protected override void OnDisable()
         {
-            Canvas.preWillRenderCanvases -= OnPreWillRenderCanvases;
-            m_Core.active = false;
-            if (CanvasUpdateRegistry.IsRebuildingGraphics())
-            {
-                // Keep the last meshes if a graphic disables the canvas while drawing.
-                m_Core.Invalidate();
-                m_Dirty = true;
-            }
-            else if (!CanvasUpdateRegistry.IsRebuildingLayout())
+            if (!CanvasUpdateRegistry.IsRebuildingGraphics() && !CanvasUpdateRegistry.IsRebuildingLayout())
                 CanvasUpdateRegistry.UnRegisterCanvasElementForRebuild(this);
-            m_Core.layers.SetVisible(false);
+            _LayerMgr?.SetVisible(false);
             base.OnDisable();
         }
 
         protected override void OnDestroy()
         {
+            UnregisterEvents();
             UntrackEditorLayers();
-            foreach (BatchGraphic graphic in m_Core.graphics)
-                if (graphic != null) graphic.DetachBatchCanvas(this);
-            m_Core.Clear();
+            if (_LayerMgr != null)
+            {
+                _LayerMgr.DetachGraphics(this);
+                _LayerMgr.Destroy();
+                _LayerMgr = null;
+            }
             base.OnDestroy();
         }
 
         private void OnPreWillRenderCanvases()
         {
-            if (!isActiveAndEnabled) return;
-            PrepareEditorUpdate();
-            if (!m_Core.layers.isCreated)
+            if (_LayerMgr == null || m_Updating) return;
+            m_Updating = true;
+            try
             {
-                m_Core.layers.Create(this, layers);
-                m_RenderOrderDirty = true;
+                if (!isActiveAndEnabled)
+                {
+                    _LayerMgr.FlushLayout();
+                    return;
+                }
+
+                PrepareEditorUpdate();
+                var state = new BatchGraphic.CanvasState(m_Canvas);
+                _LayerMgr.CheckGraphicDirty(in state, this);
+                if (!isActiveAndEnabled || _LayerMgr == null) return;
+                _LayerMgr.Prepare(m_LayerConfig);
+                if (!isActiveAndEnabled || _LayerMgr == null) return;
+                EnsureRenderOrder();
+
+                // Prepare every canvas before the registry rebuilds the meshes.
+                if (m_Canvas != null && !CanvasUpdateRegistry.IsRebuildingGraphics())
+                    CanvasUpdateRegistry.RegisterCanvasElementForGraphicRebuild(this);
             }
-            EnsureRenderOrder();
-            CheckDirtyGraphics();
-            if (!isActiveAndEnabled) return;
-            if (m_EnablePending)
-            {
-                m_Core.layers.SetVisible(true);
-                m_EnablePending = false;
-                m_DeferredRegistration = m_Dirty;
-            }
-            // A rebuild requested during the previous graphic update cannot be
-            // registered until the registry has finished processing its queue.
-            if (m_DeferredRegistration && m_Dirty) RequestRebuild();
+            finally { m_Updating = false; }
         }
+
+        public void Rebuild(CanvasUpdate phase)
+        {
+            if (phase != CanvasUpdate.LatePreRender || !isActiveAndEnabled ||
+                m_Canvas == null || _LayerMgr == null || m_Updating) return;
+            m_Updating = true;
+            try
+            {
+                // Layout may have changed transforms after preparation.
+                var state = new BatchGraphic.CanvasState(m_Canvas);
+                _LayerMgr.CheckGraphicDirty(in state, this);
+                if (isActiveAndEnabled && _LayerMgr != null) _LayerMgr.Build();
+            }
+            finally { m_Updating = false; }
+        }
+
+        public void LayoutComplete() { }
+        public void GraphicUpdateComplete() { }
 
         protected override void OnTransformParentChanged()
         {
             base.OnTransformParentChanged();
-            MarkCanvasHierarchyChanged();
+            RefreshCanvas();
         }
 
         protected override void OnCanvasHierarchyChanged()
         {
             base.OnCanvasHierarchyChanged();
-            MarkCanvasHierarchyChanged();
+            RefreshCanvas();
         }
 
-        private void MarkCanvasHierarchyChanged()
+        private void RefreshCanvas()
         {
             if (!isActiveAndEnabled) return;
             m_Canvas = FindCanvas(transform);
-            if (m_Core.graphics.Count > 0)
-            {
-                m_Core.Invalidate();
-                m_Dirty = true;
-            }
-            if (m_Dirty) RequestRebuild();
+            _LayerMgr?.MarkAllDirty();
         }
 
         protected override void OnRectTransformDimensionsChange()
         {
             base.OnRectTransformDimensionsChange();
-            if (!isActiveAndEnabled || m_Core.layers.count == 0) return;
-            Vector2 pivot = ((RectTransform)transform).pivot;
-            m_Core.layers.UpdateRect(pivot);
-            MarkDirty();
+            if (isActiveAndEnabled && _LayerMgr != null)
+                _LayerMgr.OnCanvasRectChanged(((RectTransform)transform).pivot);
         }
 
         private void OnTransformChildrenChanged()
@@ -143,13 +163,10 @@ namespace FH.BatchUI
 
         private void EnsureRenderOrder()
         {
-            if (!m_RenderOrderDirty || !isActiveAndEnabled) return;
+            if (!m_RenderOrderDirty || _LayerMgr == null) return;
             m_RenderOrderDirty = false;
             m_UpdatingRenderOrder = true;
-            try
-            {
-                m_Core.layers.SetAsLastSibling();
-            }
+            try { _LayerMgr.SetAsLastSibling(); }
             finally { m_UpdatingRenderOrder = false; }
         }
 
@@ -163,139 +180,52 @@ namespace FH.BatchUI
             return null;
         }
 
+        private void RegisterEvents()
+        {
+            if (m_EventsRegistered) return;
+            if (m_PreRenderHandler == null) m_PreRenderHandler = OnPreWillRenderCanvases;
+            if (m_FontRebuiltHandler == null) m_FontRebuiltHandler = OnFontTextureRebuilt;
+            if (m_FontChangedHandler == null) m_FontChangedHandler = OnFontChanged;
+            Canvas.preWillRenderCanvases += m_PreRenderHandler;
+            Font.textureRebuilt += m_FontRebuiltHandler;
+            BatchTextFont.fontChanged += m_FontChangedHandler;
+            m_EventsRegistered = true;
+        }
+
+        private void UnregisterEvents()
+        {
+            if (!m_EventsRegistered) return;
+            Canvas.preWillRenderCanvases -= m_PreRenderHandler;
+            Font.textureRebuilt -= m_FontRebuiltHandler;
+            BatchTextFont.fontChanged -= m_FontChangedHandler;
+            m_EventsRegistered = false;
+        }
+
         internal void Register(BatchGraphic graphic)
         {
-            if (m_Core.Register(graphic)) MarkDirty();
+            // Graphics may still be active while this component is disabled.
+            RegisterEvents();
+            LayerMgr.OnRegister(graphic);
         }
 
-        internal void Unregister(BatchGraphic graphic)
+        internal void Unregister(BatchGraphic graphic) => _LayerMgr?.OnUnregister(graphic);
+        internal void NotifyHierarchyChanged(BatchGraphic graphic) => _LayerMgr?.OnHierarchyChanged(graphic);
+        internal void NotifyResourcesChanged(BatchGraphic graphic) => _LayerMgr?.OnResourcesChanged(graphic);
+
+        internal void CheckGraphicForEditor(BatchGraphic graphic, ref bool skip, ref bool resourcesChanged)
         {
-            if (m_Core.Unregister(graphic)) MarkDirty();
+            CheckEditorGraphic(graphic, ref skip, ref resourcesChanged);
         }
 
-        internal void NotifyChanged(BatchGraphic graphic, BatchGraphicChange changes)
+        /// <summary>Rebuilds the draw order after reordering containers at runtime.</summary>
+        public void SetOrderDirty() => _LayerMgr?.MarkAllOrderDirty();
+
+        private void OnFontTextureRebuilt(Font font)
         {
-            if (m_Core.NotifyChanged(graphic, changes)) MarkDirty();
+            unchecked { ++m_FontTextureRevision; }
+            _LayerMgr?.OnFontRebuilt(font);
         }
 
-        /// <summary>
-        /// Rebuilds draw order in all layers on the next canvas update.
-        /// Call once after reordering containers at runtime.
-        /// </summary>
-        public void SetOrderDirty()
-        {
-            m_Core.SetOrderDirty();
-            MarkDirty();
-        }
-
-        private void MarkDirty()
-        {
-            if (m_Dirty) return;
-            m_Dirty = true;
-            if (m_CheckingDirtyGraphics || m_EnablePending) m_DeferredRegistration = true;
-            else RequestRebuild();
-        }
-
-        private void RequestRebuild()
-        {
-            if (!isActiveAndEnabled || m_Canvas == null) return;
-            if (CanvasUpdateRegistry.IsRebuildingGraphics())
-            {
-                m_DeferredRegistration = true;
-                return;
-            }
-            m_DeferredRegistration = false;
-            CanvasUpdateRegistry.RegisterCanvasElementForGraphicRebuild(this);
-        }
-
-        public void Rebuild(CanvasUpdate phase)
-        {
-            if (phase != CanvasUpdate.LatePreRender || !m_Dirty || !isActiveAndEnabled ||
-                m_Canvas == null) return;
-            if (s_RebuildInProgress)
-            {
-                // The shared hierarchy list belongs to another rebuild.
-                m_DeferredRegistration = true;
-                return;
-            }
-            s_RebuildInProgress = true;
-            try { RebuildLayers(); }
-            finally
-            {
-                _Temp.Clear();
-                s_RebuildInProgress = false;
-            }
-        }
-
-        private void RebuildLayers()
-        {
-#if ENABLE_PROFILER
-            using var rebuildSample = RebuildMarker.Auto();
-#endif
-            m_Dirty = false;
-            m_DeferredRegistration = false;
-            m_Core.Prepare();
-            if (m_Core.active && m_Core.needsOrder)
-            {
-#if ENABLE_PROFILER
-                using var hierarchySample = HierarchyMarker.Auto();
-#endif
-                m_Core.Reorder(CollectHierarchyOrder(this));
-            }
-            if (m_Core.BuildAndSubmit())
-            {
-                m_Dirty = true;
-                m_DeferredRegistration = true;
-            }
-        }
-
-        private void CheckDirtyGraphics()
-        {
-#if ENABLE_PROFILER
-            using var checkSample = CheckGraphicsMarker.Auto();
-#endif
-            if (m_CheckingDirtyGraphics || m_Core.graphics.Count == 0) return;
-            m_CheckingDirtyGraphics = true;
-            try
-            {
-                var state = new BatchGraphic.CanvasState(m_Canvas);
-                foreach (BatchGraphic graphic in m_Core.graphics)
-                {
-                    if (graphic == null)
-                    {
-                        m_CheckScratch.Add(graphic);
-                        continue;
-                    }
-                    bool skip = false;
-                    CheckEditorGraphic(graphic, ref skip);
-                    if (!skip && graphic.CheckDataDirty(in state) && m_Core.MarkGraphicDirty(graphic))
-                        MarkDirty();
-                }
-
-                // Defer callbacks that may mutate registration until enumeration ends.
-                foreach (BatchGraphic graphic in m_CheckScratch)
-                {
-                    if (graphic == null) Unregister(graphic);
-                    else if (m_Core.IsRegistered(graphic)) graphic.SetLayerDirty();
-                }
-            }
-            finally
-            {
-                m_CheckScratch.Clear();
-                m_CheckingDirtyGraphics = false;
-            }
-        }
-
-        public void LayoutComplete() { }
-        public void GraphicUpdateComplete() { }
-
-        private static readonly List<BatchGraphic> _Temp = new List<BatchGraphic>();
-        private static bool s_RebuildInProgress;
-        private static List<BatchGraphic> CollectHierarchyOrder(Component self)
-        {
-            _Temp.Clear();
-            self.GetComponentsInChildren(false, _Temp);
-            return _Temp;
-        }
+        private void OnFontChanged(BatchTextFont font) => _LayerMgr?.OnFontChanged(font);
     }
 }

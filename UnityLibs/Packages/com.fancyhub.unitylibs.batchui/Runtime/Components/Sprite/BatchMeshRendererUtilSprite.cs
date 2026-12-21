@@ -12,7 +12,7 @@ using UnityEngine.Sprites;
 namespace FH.BatchUI
 {
     /// <summary>Sprite geometry algorithms built on BatchMeshRenderer's quad drawing API.</summary>
-    public static class BatchMeshRendererExt
+    public static partial class BatchMeshRendererUtil
     {
         /// <summary>
         /// Builds an atlas-aware quad. The caller must ensure the sprite is compatible

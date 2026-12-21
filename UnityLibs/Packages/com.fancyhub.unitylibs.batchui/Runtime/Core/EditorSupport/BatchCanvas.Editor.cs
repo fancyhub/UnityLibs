@@ -14,20 +14,16 @@ namespace FH.BatchUI
     {
         private bool m_ConfigurationDirty;
         private HierarchyObserver m_HierarchyObserver;
-        private int m_SnapshotSession = -1;
-        private BatchCanvasLayerConfig m_ObservedConfig;
-        private int m_ObservedConfigRevision;
 
-        private void RefreshPlaySession()
+        partial void TrackEditorLayers()
         {
-            if (m_SnapshotSession == BatchCanvasEditor.playSession) return;
-            m_SnapshotSession = BatchCanvasEditor.playSession;
-            m_RuntimeLayerView = null;
+            if (_LayerMgr != null) BatchCanvasEditor.Track(_LayerMgr);
         }
 
-        partial void TrackEditorLayers() => BatchCanvasEditor.Track(m_Core.layers);
-
-        partial void UntrackEditorLayers() => BatchCanvasEditor.Untrack(m_Core.layers);
+        partial void UntrackEditorLayers()
+        {
+            if (_LayerMgr != null) BatchCanvasEditor.Untrack(_LayerMgr);
+        }
 
         protected override void OnValidate()
         {
@@ -45,21 +41,9 @@ namespace FH.BatchUI
                 return;
             }
 
-            int revision = m_LayerConfig != null ? m_LayerConfig.revision : 0;
-            if (m_ObservedConfig != m_LayerConfig || m_ObservedConfigRevision != revision)
-            {
-                m_ObservedConfig = m_LayerConfig;
-                m_ObservedConfigRevision = revision;
-                m_ConfigurationDirty = true;
-            }
-
-            if (m_ConfigurationDirty && m_Core.layers.isCreated)
-            {
-                m_Core.ResetLayers();
-                if (m_Core.graphics.Count > 0) MarkDirty();
-            }
+            if (m_ConfigurationDirty) LayerMgr.MarkAllDirty();
             m_ConfigurationDirty = false;
-            if (m_Core.graphics.Count == 0)
+            if (LayerMgr.graphicCount == 0)
             {
                 m_HierarchyObserver = null;
                 return;
@@ -68,9 +52,9 @@ namespace FH.BatchUI
             m_HierarchyObserver.BeginCheck();
         }
 
-        partial void CheckEditorGraphic(BatchGraphic graphic, ref bool skip)
+        partial void CheckEditorGraphic(BatchGraphic graphic, ref bool skip, ref bool resourcesChanged)
         {
-            if (graphic.ConsumeValidatePending()) m_CheckScratch.Add(graphic);
+            resourcesChanged = graphic.ConsumeValidatePending();
             skip = m_HierarchyObserver != null && !m_HierarchyObserver.Observe(graphic);
         }
     }

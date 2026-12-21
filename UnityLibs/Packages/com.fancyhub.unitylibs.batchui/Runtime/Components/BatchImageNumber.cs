@@ -140,9 +140,9 @@ namespace FH.BatchUI
             return to * ((progress - zeroProgress) / (1d - zeroProgress));
         }
 
-        protected internal override bool TryGetLayerResources(out LayerResources resources)
+        protected internal override bool TryGetLayerResources(out GraphicLayerDefine resources)
         {
-            resources = new LayerResources(layerIndex, m_Font != null ? m_Font.fallbackSprite : null, assignedMaterial);
+            resources = new GraphicLayerDefine(layerIndex, m_Font != null ? m_Font.fallbackSprite : null, assignedMaterial);
             return true;
         }
 

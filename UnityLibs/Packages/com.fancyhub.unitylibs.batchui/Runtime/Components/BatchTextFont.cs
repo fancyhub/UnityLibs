@@ -18,16 +18,7 @@ namespace FH.BatchUI
         [NonSerialized] private Font m_OverrideFont;
         [NonSerialized] private int m_PlaySession = -1;
         private static int s_PlaySession;
-
-        [NonSerialized] private BatchEventRegistry<BatchText> m_Texts;
-
-        internal void Register(BatchText text)
-        {
-            if (m_Texts == null) m_Texts = new BatchEventRegistry<BatchText>();
-            m_Texts.Add(text);
-        }
-
-        internal void Unregister(BatchText text) => m_Texts?.Remove(text);
+        internal static event Action<BatchTextFont> fontChanged;
 
         /// <summary>The override when set; otherwise the font saved in this asset.</summary>
         public Font GetFont()
@@ -42,22 +33,7 @@ namespace FH.BatchUI
             RefreshPlaySession();
             Font previous = GetFont();
             m_OverrideFont = font;
-            if (previous != GetFont()) NotifyChanged();
-        }
-
-        private void NotifyChanged()
-        {
-            if (m_Texts == null) return;
-            int count = m_Texts.BeginDispatch();
-            try
-            {
-                for (int i = 0; i < count; ++i)
-                {
-                    BatchText text = m_Texts[i];
-                    if (text != null) text.OnFontChanged();
-                }
-            }
-            finally { m_Texts.EndDispatch(); }
+            if (previous != GetFont()) fontChanged?.Invoke(this);
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]

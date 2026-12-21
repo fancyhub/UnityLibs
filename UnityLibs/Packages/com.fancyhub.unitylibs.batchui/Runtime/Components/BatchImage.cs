@@ -63,7 +63,7 @@ namespace FH.BatchUI
             {
                 if (m_Sprite == value) return;
                 m_Sprite = value;
-                m_LayoutDirty = true;
+                SetLayoutDirty();
                 SetLayerDirty();
             }
         }
@@ -105,9 +105,9 @@ namespace FH.BatchUI
         public int circleSegments { get => m_CircleParam.segments; set { value = Mathf.Clamp(value, 3, 64); if (m_CircleParam.segments == value) return; m_CircleParam.segments = value; SetVerticesDirty(); } }
  
 
-        protected internal override bool TryGetLayerResources(out LayerResources resources)
+        protected internal override bool TryGetLayerResources(out GraphicLayerDefine resources)
         {
-            resources = new LayerResources(layerIndex, m_Sprite, assignedMaterial);
+            resources = new GraphicLayerDefine(layerIndex, m_Sprite, assignedMaterial);
             return true;
         }
 

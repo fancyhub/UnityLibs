@@ -38,9 +38,9 @@ namespace FH.BatchUI
         public float spacing { get => m_Spacing; set { if (m_Spacing == value) return; m_Spacing = value; SetVerticesDirty(); } }
         public HorizontalAlignment alignment { get => m_Alignment; set { if (m_Alignment == value) return; m_Alignment = value; SetVerticesDirty(); } }
 
-        protected internal override bool TryGetLayerResources(out LayerResources resources)
+        protected internal override bool TryGetLayerResources(out GraphicLayerDefine resources)
         {
-            resources = new LayerResources(layerIndex, m_Font != null ? m_Font.fallbackSprite : null, assignedMaterial);
+            resources = new GraphicLayerDefine(layerIndex, m_Font != null ? m_Font.fallbackSprite : null, assignedMaterial);
             return true;
         }
 
@@ -65,8 +65,7 @@ namespace FH.BatchUI
             }
 
             Rect rect = rectTransform.rect;
-            float x = m_Alignment == HorizontalAlignment.Left ? rect.xMin :
-                m_Alignment == HorizontalAlignment.Right ? rect.xMax - totalWidth : rect.center.x - totalWidth * 0.5f;
+            float x = m_Alignment == HorizontalAlignment.Left ? rect.xMin : m_Alignment == HorizontalAlignment.Right ? rect.xMax - totalWidth : rect.center.x - totalWidth * 0.5f;
             float y = rect.center.y - height * 0.5f;
             Color32 tint = color;
             renderer.PushMatrix(transform.localToWorldMatrix);

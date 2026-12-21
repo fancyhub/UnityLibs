@@ -73,7 +73,7 @@ namespace FH.BatchUI
             if (m_BatchCanvas != null && previous == m_BatchCanvas)
             {
                 m_SiblingIndex = rectTransform.GetSiblingIndex();
-                m_BatchCanvas.NotifyChanged(this, BatchGraphicChange.Hierarchy);
+                m_BatchCanvas.NotifyHierarchyChanged(this);
             }
             SetVerticesDirty();
         }
@@ -106,6 +106,7 @@ namespace FH.BatchUI
 
             if (m_BatchCanvas != null) m_BatchCanvas.Unregister(this);
             m_BatchCanvas = next;
+            OnBatchCanvasChanged();
             if (m_BatchCanvas == null) return;
             m_SiblingIndex = rectTransform.GetSiblingIndex();
             m_BatchCanvas.Register(this);
@@ -124,7 +125,7 @@ namespace FH.BatchUI
             if (m_SiblingIndex != sibling)
             {
                 m_SiblingIndex = sibling;
-                m_BatchCanvas.NotifyChanged(this, BatchGraphicChange.Hierarchy);
+                m_BatchCanvas.NotifyHierarchyChanged(this);
             }
             Matrix4x4 matrix = rectTransform.localToWorldMatrix;
             Rect rect = rectTransform.rect;

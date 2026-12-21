@@ -17,23 +17,19 @@ namespace FH.BatchUI
     internal static class BatchCanvasEditor
     {
         // A disabled canvas still owns its renderers until it is destroyed.
-        private static readonly HashSet<BatchLayerManager> s_Managers = new HashSet<BatchLayerManager>();
-        internal static int playSession { get; private set; }
+        private static readonly HashSet<BatchCanvasDataMgr> s_Managers = new HashSet<BatchCanvasDataMgr>();
 
         static BatchCanvasEditor()
         {
             AssemblyReloadEvents.beforeAssemblyReload += ReleaseLayers;
         }
 
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void BeginPlaySession() { unchecked { ++playSession; } }
-
-        internal static void Track(BatchLayerManager layers) => s_Managers.Add(layers);
-        internal static void Untrack(BatchLayerManager layers) => s_Managers.Remove(layers);
+        internal static void Track(BatchCanvasDataMgr layers) => s_Managers.Add(layers);
+        internal static void Untrack(BatchCanvasDataMgr layers) => s_Managers.Remove(layers);
 
         private static void ReleaseLayers()
         {
-            foreach (BatchLayerManager layers in s_Managers) layers.Destroy(true);
+            foreach (BatchCanvasDataMgr layers in s_Managers) layers.Destroy(true);
             s_Managers.Clear();
         }
     }

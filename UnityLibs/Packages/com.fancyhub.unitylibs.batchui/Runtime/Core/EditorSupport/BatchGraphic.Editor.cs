@@ -51,7 +51,6 @@ namespace FH.BatchUI
             {
                 m_ObservedFont = m_Font;
                 m_FontRevision = revision;
-                UpdateFontSubscription();
                 InvalidateGenerator();
             }
             return pending || changed;

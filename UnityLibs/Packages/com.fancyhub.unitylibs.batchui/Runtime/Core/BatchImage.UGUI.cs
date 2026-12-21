@@ -6,7 +6,6 @@
 *************************************************************************************/
 
 using UnityEngine;
-using UnityEngine.U2D;
 using UnityEngine.UI;
 
 namespace FH.BatchUI
@@ -27,30 +26,34 @@ namespace FH.BatchUI
         protected override void OnEnable()
         {
             base.OnEnable();
-            BatchUIEventDispatcher.Register(this);
-            m_LayoutDirty = true;
+            SetLayoutDirty();
         }
 
         protected override void OnDisable()
         {
-            BatchUIEventDispatcher.Unregister(this);
             if (rectTransform != null) LayoutRebuilder.MarkLayoutForRebuild(rectTransform);
             base.OnDisable();
         }
 
-        internal void OnAtlasRegistered(SpriteAtlas atlas)
-        {
-            if (atlas != null && m_Sprite != null && atlas.CanBindTo(m_Sprite))
-            {
-                SetLayerDirty();
-            }
-        }
-
-        internal void FlushLayout()
+        public override void FlushLayout()
         {
             if (!m_LayoutDirty || !isActiveAndEnabled) return;
             m_LayoutDirty = false;
             LayoutRebuilder.MarkLayoutForRebuild(rectTransform);
+        }
+
+        private void SetLayoutDirty()
+        {
+            m_LayoutDirty = true;
+            if (batchCanvas == null && isActiveAndEnabled && !CanvasUpdateRegistry.IsRebuildingLayout())
+                FlushLayout();
+        }
+
+        internal override void OnBatchCanvasChanged()
+        {
+            if (m_LayoutDirty && batchCanvas == null && isActiveAndEnabled &&
+                !CanvasUpdateRegistry.IsRebuildingLayout())
+                FlushLayout();
         }
 
         public void SetNativeSize()

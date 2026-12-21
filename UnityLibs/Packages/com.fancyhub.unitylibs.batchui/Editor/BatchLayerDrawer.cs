@@ -10,7 +10,7 @@ using UnityEngine;
 
 namespace FH.BatchUI.Editor
 {
-    [CustomPropertyDrawer(typeof(BatchCanvas.LayerDefinition))]
+    [CustomPropertyDrawer(typeof(LayerDefinition))]
     internal sealed class BatchLayerDrawer : PropertyDrawer
     {
         public override float GetPropertyHeight(SerializedProperty property, GUIContent label)
@@ -40,7 +40,7 @@ namespace FH.BatchUI.Editor
                 row.y += step;
                 if (!type.hasMultipleDifferentValues)
                 {
-                    bool isFont = type.intValue == (int)BatchCanvas.LayerType.Font;
+                    bool isFont = type.intValue == (int)LayerType.Font;
                     SerializedProperty settings = property.FindPropertyRelative(isFont ? "m_FontSettings" : "m_AtlasSettings");
                     EditorGUI.PropertyField(row, settings.FindPropertyRelative(isFont ? "m_Font" : "m_Atlas"));
                 }
@@ -64,9 +64,9 @@ namespace FH.BatchUI.Editor
             if (type.intValue == 0)
             {
                 int previous = oldType.intValue;
-                type.intValue = previous == (int)BatchCanvas.LayerType.Atlas || previous == (int)BatchCanvas.LayerType.Font
+                type.intValue = previous == (int)LayerType.Atlas || previous == (int)LayerType.Font
                     ? previous : oldFont != null && oldAtlas == null
-                        ? (int)BatchCanvas.LayerType.Font : (int)BatchCanvas.LayerType.Atlas;
+                        ? (int)LayerType.Font : (int)LayerType.Atlas;
             }
             if (oldAtlas != null) atlas.objectReferenceValue = null;
             if (oldFont != null) font.objectReferenceValue = null;

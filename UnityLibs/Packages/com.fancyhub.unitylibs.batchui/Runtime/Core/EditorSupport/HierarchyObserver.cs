@@ -61,7 +61,7 @@ namespace FH.BatchUI
                 node = state.parent;
             }
 
-            if (changed) m_Owner.NotifyChanged(graphic, BatchGraphicChange.Hierarchy);
+            if (changed) m_Owner.NotifyHierarchyChanged(graphic);
             return node == m_Root;
         }
     }

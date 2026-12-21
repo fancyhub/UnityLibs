@@ -29,7 +29,8 @@ namespace FH.BatchUI
         private TextGenerator m_Generator;
         private bool m_Generating;
         private bool m_InvalidateAfterGeneration;
-        private BatchTextFont m_SubscribedFont;
+        private int m_FontTextureRevision = -1;
+        private Font m_GeneratedFont;
 
         public BatchTextFont font
         {
@@ -38,11 +39,11 @@ namespace FH.BatchUI
             {
                 if (m_Font == value) return;
                 m_Font = value;
-                UpdateFontSubscription();
                 OnFontChanged();
             }
         }
         private Font currentFont => m_Font != null ? m_Font.GetFont() : null;
+        private int fontTextureRevision => batchCanvas != null ? batchCanvas.fontTextureRevision : 0;
         public string text { get => m_Text; set { if (m_Text == value) return; m_Text = value; InvalidateGenerator(); SetVerticesDirty(); } }
         public int fontSize { get => m_FontSize; set { value = Mathf.Max(1, value); if (m_FontSize == value) return; m_FontSize = value; InvalidateGenerator(); SetVerticesDirty(); } }
         public FontStyle fontStyle { get => m_FontStyle; set { if (m_FontStyle == value) return; m_FontStyle = value; InvalidateGenerator(); SetVerticesDirty(); } }
@@ -69,24 +70,17 @@ namespace FH.BatchUI
             if (m_Generator != null) m_Generator.Invalidate();
         }
 
-        private void UpdateFontSubscription()
-        {
-            BatchTextFont next = isActiveAndEnabled ? m_Font : null;
-            if (m_SubscribedFont == next) return;
-            if (m_SubscribedFont != null) m_SubscribedFont.Unregister(this);
-            m_SubscribedFont = next;
-            if (m_SubscribedFont != null) m_SubscribedFont.Register(this);
-        }
-
         internal void OnFontChanged()
         {
             InvalidateGenerator();
             SetLayerDirty();
         }
 
-        protected internal override bool TryGetLayerResources(out LayerResources resources)
+        internal override void OnBatchCanvasChanged() => InvalidateGenerator();
+
+        protected internal override bool TryGetLayerResources(out GraphicLayerDefine resources)
         {
-            resources = new LayerResources(layerIndex, m_Font, assignedMaterial);
+            resources = new GraphicLayerDefine(layerIndex, m_Font, assignedMaterial);
             return true;
         }
 
@@ -133,8 +127,16 @@ namespace FH.BatchUI
 
         protected internal override void Draw(BatchMeshRenderer renderer)
         {
-            if (currentFont == null || string.IsNullOrEmpty(m_Text)) return;
+            Font font = currentFont;
+            if (font == null || string.IsNullOrEmpty(m_Text)) return;
             if (m_Generator == null) m_Generator = new TextGenerator();
+            int revision = fontTextureRevision;
+            if (m_FontTextureRevision != revision || m_GeneratedFont != font)
+            {
+                m_Generator.Invalidate();
+                m_FontTextureRevision = revision;
+                m_GeneratedFont = font;
+            }
             float pixelsPerUnit = GetPixelsPerUnit();
             TextGenerationSettings settings = GetGenerationSettings(pixelsPerUnit);
             m_Generating = true;
@@ -174,7 +176,8 @@ namespace FH.BatchUI
             finally
             {
                 m_Generating = false;
-                if (m_InvalidateAfterGeneration)
+                if (m_InvalidateAfterGeneration || m_FontTextureRevision != fontTextureRevision ||
+                    m_GeneratedFont != currentFont)
                 {
                     m_InvalidateAfterGeneration = false;
                     m_Generator.Invalidate();
@@ -182,10 +185,10 @@ namespace FH.BatchUI
             }
         }
 
-        private static QuadPoint ToPoint(UIVertex vertex, float unitsPerPixel, Vector2 offset)
+        private static QuadVetex ToPoint(UIVertex vertex, float unitsPerPixel, Vector2 offset)
         {
             Vector2 position = new Vector2(vertex.position.x * unitsPerPixel + offset.x, vertex.position.y * unitsPerPixel + offset.y);
-            return new QuadPoint(position, new Vector2(vertex.uv0.x, vertex.uv0.y), vertex.color);
+            return new QuadVetex(position, new Vector2(vertex.uv0.x, vertex.uv0.y), vertex.color);
         }
 
         private static bool IsDegenerate(IList<UIVertex> vertices, int start)
