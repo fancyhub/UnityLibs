@@ -7,6 +7,7 @@
 
 
 using System;
+using System.Collections;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -48,7 +49,7 @@ namespace FH.BatchUI
         [SerializeField] private FillParam m_FillParam = new FillParam { origin = FillOrigin.Left, amount = 1f, clockwise = true };
         [SerializeField] private CircleParam m_CircleParam = new CircleParam { segments = 32 };
 
-        private bool m_LayoutDirty;
+        private bool m_LayoutRebuildPending;
 
         //// Retain the old serialized fields so existing assets can migrate their values.
         //[SerializeField, HideInInspector] private bool m_FillCenter = true;
@@ -189,29 +190,28 @@ namespace FH.BatchUI
 
         protected override void OnDisable()
         {
+            m_LayoutRebuildPending = false;
             if (rectTransform != null) LayoutRebuilder.MarkLayoutForRebuild(rectTransform);
             base.OnDisable();
         }
 
-        public override void FlushLayout()
+        private void SetLayoutDirty()
         {
-            if (!m_LayoutDirty || !isActiveAndEnabled) return;
-            m_LayoutDirty = false;
+            if (!isActiveAndEnabled) return;
+            if (Application.isPlaying && CanvasUpdateRegistry.IsRebuildingLayout())
+            {
+                if (!m_LayoutRebuildPending) StartCoroutine(DelayLayoutRebuild());
+                return;
+            }
             LayoutRebuilder.MarkLayoutForRebuild(rectTransform);
         }
 
-        private void SetLayoutDirty()
+        private IEnumerator DelayLayoutRebuild()
         {
-            m_LayoutDirty = true;
-            if (batchCanvas == null && isActiveAndEnabled && !CanvasUpdateRegistry.IsRebuildingLayout())
-                FlushLayout();
-        }
-
-        internal override void OnBatchCanvasChanged()
-        {
-            if (m_LayoutDirty && batchCanvas == null && isActiveAndEnabled &&
-                !CanvasUpdateRegistry.IsRebuildingLayout())
-                FlushLayout();
+            m_LayoutRebuildPending = true;
+            yield return null;
+            m_LayoutRebuildPending = false;
+            if (isActiveAndEnabled) LayoutRebuilder.MarkLayoutForRebuild(rectTransform);
         }
 
         public void SetNativeSize()

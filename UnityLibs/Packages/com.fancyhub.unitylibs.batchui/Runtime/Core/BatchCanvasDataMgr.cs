@@ -17,9 +17,10 @@ namespace FH.BatchUI
     internal sealed partial class BatchCanvasDataMgr
     {
 #if ENABLE_PROFILER
+        private static readonly ProfilerMarker UpdateLayersMarker = new ProfilerMarker("BatchUI.UpdateLayers");
         private static readonly ProfilerMarker PrepareMarker = new ProfilerMarker("BatchUI.Prepare");
         private static readonly ProfilerMarker CreateLayersMarker = new ProfilerMarker("BatchUI.CreateLayers");
-        private static readonly ProfilerMarker RemoveInvalidMarker = new ProfilerMarker("BatchUI.RemoveInvalidGraphics");
+        private static readonly ProfilerMarker CollectGraphicsMarker = new ProfilerMarker("BatchUI.CollectGraphics");
         private static readonly ProfilerMarker RematchLayersMarker = new ProfilerMarker("BatchUI.RematchLayers");
         private static readonly ProfilerMarker ResourceChangeMarker = new ProfilerMarker("BatchUI.ResourceChange");
         private static readonly ProfilerMarker PrepareGraphicsMarker = new ProfilerMarker("BatchUI.PrepareGraphics");
@@ -36,8 +37,33 @@ namespace FH.BatchUI
         private bool _LayersInitialized;
         private int _UpdateDepth;
         private bool _DestroyImmediate;
+        private bool _HasCanvasState;
+        private CanvasState _LastCanvasState;
 
         partial void CheckEditorConfiguration(BatchCanvasLayerConfig config, ref bool shouldCreate);
+
+        // Most graphics share the BatchCanvas's Unity Canvas.
+        internal readonly struct CanvasState
+        {
+            internal readonly Canvas canvas;
+            internal readonly float scale;
+            internal readonly bool pixelPerfect;
+            internal readonly float referencePixelsPerUnit;
+
+            internal CanvasState(Canvas canvas)
+            {
+                this.canvas = canvas;
+                scale = canvas != null ? canvas.scaleFactor : 0f;
+                pixelPerfect = canvas != null && canvas.pixelPerfect;
+                referencePixelsPerUnit = canvas != null ? canvas.referencePixelsPerUnit : 0f;
+            }
+
+            internal bool Matches(in CanvasState other)
+            {
+                return ReferenceEquals(canvas, other.canvas) && scale == other.scale &&
+                    pixelPerfect == other.pixelPerfect && referencePixelsPerUnit == other.referencePixelsPerUnit;
+            }
+        }
 
         internal sealed class GraphicData
         {
@@ -121,27 +147,6 @@ namespace FH.BatchUI
         }
 
         private readonly List<BatchGraphic> m_GraphicScratch = new List<BatchGraphic>();
-        internal void FlushLayout()
-        {
-            m_GraphicScratch.Clear();
-            foreach (var p in m_GraphicDict)
-            {
-                if (p.Value.graphic != null)
-                    m_GraphicScratch.Add(p.Value.graphic);
-            }
-            try
-            {
-                foreach (BatchGraphic graphic in m_GraphicScratch)
-                {
-                    if (_Destroyed || graphic == null || !IsRegistered(graphic)) continue;
-                    var previous = _Owner.BeginGraphicCallback(BatchCanvas.GraphicCallbackPhase.Prepare, graphic);
-                    try { graphic.FlushLayout(); }
-                    finally { _Owner.EndGraphicCallback(previous); }
-                }
-            }
-            finally { m_GraphicScratch.Clear(); }
-        }
-
         internal void DetachGraphics(BatchCanvas owner)
         {
             foreach (GraphicData entry in m_GraphicDict.Values)
@@ -184,9 +189,13 @@ namespace FH.BatchUI
 
         internal void OnFontChanged(BatchTextFont font)
         {
-            if (_Destroyed) return;
+            if (_Destroyed)
+                return;
             foreach (BatchRendererLayer layer in m_Layers)
-                if (layer.definition.type == LayerType.Font && layer.definition.font == font) layer.MarkDirty();
+            {
+                if (layer.definition.type == LayerType.Font && layer.definition.font == font)
+                    layer.MarkDirty();
+            }
         }
 
         internal void OnCanvasRectChanged(Vector2 pivot)
@@ -243,26 +252,51 @@ namespace FH.BatchUI
             _RenderHost.Destroy(_DestroyImmediate);
         }
 
-        // Prepare runs before UGUI layout. Callbacks may dirty geometry or rebuild
-        // fonts, but must not change registration, layer resources, or hierarchy.
-        internal void Prepare(BatchCanvasLayerConfig config, in BatchGraphic.CanvasState state)
+        internal void PrepareForRender(BatchCanvasLayerConfig config)
         {
             if (_Destroyed) return;
-#if ENABLE_PROFILER
-            using var sample = PrepareMarker.Auto();
-#endif
             ++_UpdateDepth;
             try
             {
-                CreateLayersIfNeeded(config);
-                if (_Destroyed) return;
-                RemoveInvalidGraphics();
-                RematchLayersIfNeeded();
-                PrepareGraphics(in state);
-                if (_Destroyed || _RebuildAll) return;
-                ReorderLayersIfNeeded();
+                UpdateLayers(config);
+                if (_Destroyed || !_Owner.isActiveAndEnabled) return;
+                var state = new CanvasState(_Owner.unityCanvas);
+                Prepare(in state);
             }
-            finally { _EndUpdate(); }
+            finally
+            {
+                m_GraphicScratch.Clear();
+                _EndUpdate();
+            }
+        }
+
+        // Configuration, registrations and externally requested ordering are applied
+        // before graphic preparation; preparation itself must not rematch layers.
+        private void UpdateLayers(BatchCanvasLayerConfig config)
+        {
+#if ENABLE_PROFILER
+            using var sample = UpdateLayersMarker.Auto();
+#endif
+            CreateLayersIfNeeded(config);
+            if (_Destroyed) return;
+            CollectGraphics();
+            RematchLayersIfNeeded();
+            if (!_Destroyed && !_RebuildAll) ReorderLayersIfNeeded();
+        }
+
+        // Only data/transform dirtiness and dynamic font requests are checked here.
+        private void Prepare(in CanvasState state)
+        {
+#if ENABLE_PROFILER
+            using var sample = PrepareMarker.Auto();
+#endif
+            if (!_HasCanvasState || !_LastCanvasState.Matches(in state))
+            {
+                _LastCanvasState = state;
+                _HasCanvasState = true;
+                MarkAllDirty();
+            }
+            PrepareGraphics(in state);
         }
 
         // Build accepts font rebuild notifications; structural/resource changes
@@ -316,11 +350,12 @@ namespace FH.BatchUI
 
 
         private static List<int> s_TempForRemove = new List<int>();
-        private void RemoveInvalidGraphics()
+        private void CollectGraphics()
         {
 #if ENABLE_PROFILER
-            using var sample = RemoveInvalidMarker.Auto();
+            using var sample = CollectGraphicsMarker.Auto();
 #endif
+            m_GraphicScratch.Clear();
             s_TempForRemove.Clear();
             foreach (var p in m_GraphicDict)
             {
@@ -329,6 +364,7 @@ namespace FH.BatchUI
                     _GetLayer(p.Value.layer)?.MarkOrderDirty();
                     s_TempForRemove.Add(p.Key);
                 }
+                else m_GraphicScratch.Add(p.Value.graphic);
             }
 
             foreach (var p in s_TempForRemove)
@@ -344,9 +380,15 @@ namespace FH.BatchUI
 #endif
             _RebuildAll = false;
 
-            foreach (var p in m_GraphicDict)
+            try
             {
-                p.Value.layer = _FindLayerIndex(p.Value.graphic);
+                foreach (var p in m_GraphicDict)
+                    p.Value.layer = _FindLayerIndex(p.Value.graphic);
+            }
+            catch
+            {
+                RequestRematch();
+                throw;
             }
 
             foreach (var p in m_Layers)
@@ -391,34 +433,24 @@ namespace FH.BatchUI
             }
         }
 
-        private void PrepareGraphics(in BatchGraphic.CanvasState state)
+        private void PrepareGraphics(in CanvasState state)
         {
 #if ENABLE_PROFILER
             using var sample = PrepareGraphicsMarker.Auto();
 #endif
-            m_GraphicScratch.Clear();
-            foreach (GraphicData entry in m_GraphicDict.Values)
-                if (entry.graphic != null) m_GraphicScratch.Add(entry.graphic);
-
-            try
+            foreach (BatchGraphic graphic in m_GraphicScratch)
             {
-                foreach (BatchGraphic graphic in m_GraphicScratch)
+                if (_Destroyed || graphic == null || !graphic.isActiveAndEnabled ||
+                    !m_GraphicDict.TryGetValue(graphic.GetInstanceID(), out var entry)) continue;
+                if (entry.layer >= 0 && graphic is BatchText text)
                 {
-                    if (_Destroyed || graphic == null || !graphic.isActiveAndEnabled ||
-                        !m_GraphicDict.TryGetValue(graphic.GetInstanceID(), out var entry)) continue;
                     var previous = _Owner.BeginGraphicCallback(BatchCanvas.GraphicCallbackPhase.Prepare, graphic);
-                    try
-                    {
-                        if (entry.layer >= 0) graphic.PrepareForRender();
-                        else graphic.FlushLayout();
-                    }
+                    try { text.PrepareFont(); }
                     finally { _Owner.EndGraphicCallback(previous); }
-
                     if (_Destroyed || graphic == null || !m_GraphicDict.TryGetValue(graphic.GetInstanceID(), out entry)) continue;
-                    if (graphic.CheckDataDirty(in state)) _GetLayer(entry.layer)?.MarkDirty();
                 }
+                if (graphic.CheckDataDirty(in state)) _GetLayer(entry.layer)?.MarkDirty();
             }
-            finally { m_GraphicScratch.Clear(); }
 
             foreach (BatchRendererLayer layer in m_Layers)
             {

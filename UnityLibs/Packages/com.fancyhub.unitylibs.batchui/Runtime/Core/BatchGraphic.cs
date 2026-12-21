@@ -56,31 +56,12 @@ namespace FH.BatchUI
         private Sprite m_InvalidDrawSprite;
         private string m_SpriteDrawError;
 
-        // Most graphics share their owner's Canvas. Read these native properties once per pass.
-        internal readonly struct CanvasState
-        {
-            internal readonly Canvas canvas;
-            internal readonly float scale;
-            internal readonly bool pixelPerfect;
-            internal readonly float referencePixelsPerUnit;
-
-            internal CanvasState(Canvas canvas)
-            {
-                this.canvas = canvas;
-                scale = canvas != null ? canvas.scaleFactor : 0f;
-                pixelPerfect = canvas != null && canvas.pixelPerfect;
-                referencePixelsPerUnit = canvas != null ? canvas.referencePixelsPerUnit : 0f;
-            }
-        }
-
         private BatchCanvas m_BatchCanvas;
         private Canvas m_Canvas;
         private RectTransform m_RectTransform;
         private bool m_HasWorldMatrix;
         private Matrix4x4 m_LastWorldMatrix;
-        private int m_SiblingIndex;
-        private Rect m_LastRect;
-        private CanvasState m_LastCanvasState;
+        private BatchCanvasDataMgr.CanvasState m_LastNestedCanvasState;
 
 
         public Color color
@@ -110,12 +91,6 @@ namespace FH.BatchUI
         /// </summary>
         protected internal abstract void Draw(BatchMeshRenderer renderer);
 
-        /// <summary>
-        /// Prepares resources for rendering. Geometry may be dirtied and fonts may be
-        /// requested, but registration, layer resources, and hierarchy must not change.
-        /// Overrides should call the base implementation to flush pending layout.
-        /// </summary>
-        protected internal virtual void PrepareForRender() { FlushLayout(); }
         internal virtual void OnBatchCanvasChanged() { }
 
         /// <summary>Returns layer resources without changing BatchUI state or hierarchy.</summary>
@@ -168,9 +143,6 @@ namespace FH.BatchUI
         /// <summary>Compatibility alias for resource changes that may affect the layer.</summary>
         public virtual void SetMaterialDirty() { SetLayerDirty(); }
 
-        /// <summary>Requests a layout update without changing BatchUI registration or layer resources.</summary>
-        public virtual void FlushLayout() { }
-
         public BatchCanvas batchCanvas => m_BatchCanvas;
         public Canvas canvas => m_Canvas;
         public RectTransform rectTransform
@@ -206,7 +178,6 @@ namespace FH.BatchUI
             // A new parent can put this graphic at the same sibling index.
             if (m_BatchCanvas != null && previous == m_BatchCanvas)
             {
-                m_SiblingIndex = rectTransform.GetSiblingIndex();
                 m_BatchCanvas.NotifyHierarchyChanged(this);
             }
             SetVerticesDirty();
@@ -242,7 +213,7 @@ namespace FH.BatchUI
             m_BatchCanvas = next;
             OnBatchCanvasChanged();
             if (m_BatchCanvas == null) return;
-            m_SiblingIndex = rectTransform.GetSiblingIndex();
+            m_HasWorldMatrix = false;
             m_BatchCanvas.Register(this);
         }
 
@@ -252,29 +223,21 @@ namespace FH.BatchUI
             m_BatchCanvas = null;
         }
 
-        internal bool CheckDataDirty(in CanvasState ownerState)
+        internal bool CheckDataDirty(in BatchCanvasDataMgr.CanvasState ownerState)
         {
-            RectTransform rectTransform = this.rectTransform;
-            int sibling = rectTransform.GetSiblingIndex();
-            if (m_SiblingIndex != sibling)
-            {
-                m_SiblingIndex = sibling;
-                m_BatchCanvas.NotifyHierarchyChanged(this);
-            }
             Matrix4x4 matrix = rectTransform.localToWorldMatrix;
-            Rect rect = rectTransform.rect;
-            CanvasState state = ReferenceEquals(m_Canvas, ownerState.canvas) ? ownerState : new CanvasState(m_Canvas);
-            if (!m_HasWorldMatrix || !m_LastWorldMatrix.Equals(matrix) || m_LastRect != rect ||
-                m_LastCanvasState.scale != state.scale || m_LastCanvasState.pixelPerfect != state.pixelPerfect ||
-                m_LastCanvasState.referencePixelsPerUnit != state.referencePixelsPerUnit)
+            bool dirty = !m_HasWorldMatrix || !m_LastWorldMatrix.Equals(matrix);
+            m_LastWorldMatrix = matrix;
+            m_HasWorldMatrix = true;
+
+            // A nested Unity Canvas can have independent scale and pixel settings.
+            if (!ReferenceEquals(m_Canvas, ownerState.canvas))
             {
-                m_LastWorldMatrix = matrix;
-                m_LastRect = rect;
-                m_LastCanvasState = state;
-                m_HasWorldMatrix = true;
-                m_DataDirty = true;
+                var nestedState = new BatchCanvasDataMgr.CanvasState(m_Canvas);
+                if (!m_LastNestedCanvasState.Matches(in nestedState)) dirty = true;
+                m_LastNestedCanvasState = nestedState;
             }
-            return m_DataDirty;
+            return dirty || m_DataDirty;
         }
     }
 }

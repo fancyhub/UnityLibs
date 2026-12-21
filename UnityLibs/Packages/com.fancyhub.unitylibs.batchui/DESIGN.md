@@ -40,7 +40,7 @@ Graphic 启用时自己寻找最近的 `BatchCanvas` 并注册；禁用时注销
 | Graphic 自身兄弟序号改变 | 通知所属 Layer 重排 |
 | 运行时祖先容器改变绘制顺序 | 调用 `BatchCanvas.SetOrderDirty()`；跨 BatchCanvas 移动整组节点时还需对 Graphic 调用 `RebindBatchCanvas()` |
 
-`Canvas.preWillRenderCanvases` 是检查入口：BatchCanvas 遍历已注册 Graphic，读取它们的数据脏位、Rect、世界矩阵和自身兄弟序号，并按需向 UGUI 注册一次 Graphic rebuild。到 `LatePreRender` 时先准备 Graphic，再在需要重排时调用一次 `GetComponentsInChildren(false, ...)` 建立 Layer 内顺序，最后只构建脏 Layer 并提交。一次构建中的资源或层级变化会使本轮结果失效，留到后续 Canvas 更新重试。
+`Canvas.preWillRenderCanvases` 是检查入口：BatchCanvas 遍历已注册 Graphic，读取数据脏位及 `localToWorldMatrix`，并为匹配的动态 `BatchText` 请求字体字符；需要重排时调用 `GetComponentsInChildren(false, ...)` 建立 Layer 内顺序。普通绘制属性只设置 Graphic 脏位，资源变化立即通知 Canvas 匹配 Layer。运行时调整普通祖先容器或非直接子节点的顺序时，调用 `BatchCanvas.SetOrderDirty()`。到 `LatePreRender` 时只构建并提交脏 Layer。`BatchImage` 自行向 UGUI 标记布局变化，不参与 BatchCanvas 的准备流程；布局重建期间的 Sprite 变化会延到下一帧标记布局。
 
 运行时不逐级观察祖先层级。编辑模式的 `HierarchyObserver` 只检查共享的祖先容器顺序并发出变化通知，不替 Graphic 重绑 Canvas。禁用 BatchCanvas 会隐藏其 Layer 输出并保留注册与缓冲状态；重新启用后在下一次 Canvas 更新处理。
 

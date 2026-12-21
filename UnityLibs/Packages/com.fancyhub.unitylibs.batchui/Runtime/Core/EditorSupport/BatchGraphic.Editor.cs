@@ -30,10 +30,19 @@ namespace FH.BatchUI
 
     public partial class BatchImage
     {
+        private volatile bool m_EditorLayoutPending;
+
         protected override void OnValidate()
         {
             base.OnValidate();
-            m_LayoutDirty = true;
+            m_EditorLayoutPending = true;
+        }
+
+        private void Update()
+        {
+            if (!m_EditorLayoutPending) return;
+            m_EditorLayoutPending = false;
+            SetLayoutDirty();
         }
     }
 

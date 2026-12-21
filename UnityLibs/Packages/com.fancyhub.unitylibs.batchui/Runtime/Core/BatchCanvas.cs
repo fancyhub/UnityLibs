@@ -47,6 +47,7 @@ namespace FH.BatchUI
 
         public BatchCanvasLayerConfig layerConfig => m_LayerConfig;
         internal int fontTextureRevision => m_FontTextureRevision;
+        internal Canvas unityCanvas => m_Canvas;
 
         partial void TrackEditorLayers();
         partial void UntrackEditorLayers();
@@ -104,15 +105,11 @@ namespace FH.BatchUI
             m_Updating = true;
             try
             {
-                if (!isActiveAndEnabled)
-                {
-                    _LayerMgr.FlushLayout();
-                    return;
-                }
+                if (!isActiveAndEnabled) return;
 
                 PrepareEditorUpdate();
-                var state = new BatchGraphic.CanvasState(m_Canvas);
-                _LayerMgr.Prepare(m_LayerConfig, in state);
+                if (!isActiveAndEnabled || _LayerMgr == null) return;
+                _LayerMgr.PrepareForRender(m_LayerConfig);
                 if (!isActiveAndEnabled || _LayerMgr == null) return;
                 // Prepare every canvas before the registry rebuilds the meshes.
                 if (m_Canvas != null && !CanvasUpdateRegistry.IsRebuildingGraphics())
@@ -166,6 +163,7 @@ namespace FH.BatchUI
         private void OnTransformChildrenChanged()
         {
             ReportRestrictedChange("change the BatchCanvas hierarchy", this);
+            _LayerMgr?.MarkAllOrderDirty();
         }
 
         internal static Canvas FindCanvas(Transform start)
@@ -202,6 +200,7 @@ namespace FH.BatchUI
         internal void Register(BatchGraphic graphic)
         {
             ReportRestrictedChange("register a graphic", graphic);
+            if (m_GraphicCallback.phase != GraphicCallbackPhase.None) _LayerMgr?.RequestRematch();
             // Graphics may still be active while this component is disabled.
             RegisterEvents();
             LayerMgr.OnRegister(graphic);
@@ -210,6 +209,7 @@ namespace FH.BatchUI
         internal void Unregister(BatchGraphic graphic)
         {
             ReportRestrictedChange("unregister a graphic", graphic);
+            if (m_GraphicCallback.phase != GraphicCallbackPhase.None) _LayerMgr?.RequestRematch();
             _LayerMgr?.OnUnregister(graphic);
         }
 

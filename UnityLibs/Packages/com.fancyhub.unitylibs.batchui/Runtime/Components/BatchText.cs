@@ -91,9 +91,8 @@ namespace FH.BatchUI
             return true;
         }
 
-        protected internal override void PrepareForRender()
+        internal void PrepareFont()
         {
-            base.PrepareForRender();
             Font font = currentFont;
             if (font == null || !font.dynamic || string.IsNullOrEmpty(m_Text)) return;
             int pixelSize = Mathf.Max(1, Mathf.RoundToInt(Mathf.Max(1, m_FontSize) * GetPixelsPerUnit()));
