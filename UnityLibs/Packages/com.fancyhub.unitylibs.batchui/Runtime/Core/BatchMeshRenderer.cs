@@ -102,8 +102,6 @@ namespace FH.BatchUI
         private Vector3 m_Minimum = Vector3.positiveInfinity;
         private Vector3 m_Maximum = Vector3.negativeInfinity;
         private long m_RequiredVertices;
-        private int m_OverflowFrame;
-        private bool m_ResizePending;
         private Mesh m_Mesh;
         private int m_MeshCapacity;
         private bool m_Disposed;
@@ -292,23 +290,11 @@ namespace FH.BatchUI
             m_Matrix = Matrix4x4.identity;
         }
 
-        internal void DeferResize()
+        internal void ResizeForNextBuild()
         {
-            m_ResizePending = true;
-            m_OverflowFrame = Time.frameCount;
-        }
-
-        internal bool TryResizeForNextFrame()
-        {
-            if (!m_ResizePending) return true;
-            if (Application.isPlaying && Time.frameCount == m_OverflowFrame)
-                return false;
-
             int required = (int)Math.Min(m_RequiredVertices, m_MaxVertices);
             int capacity = Math.Min(m_MaxVertices, Mathf.NextPowerOfTwo(required));
             m_Vertices = new Vertex[capacity];
-            m_ResizePending = false;
-            return true;
         }
 
 

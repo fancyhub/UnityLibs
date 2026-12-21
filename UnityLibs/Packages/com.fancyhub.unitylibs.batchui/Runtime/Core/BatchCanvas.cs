@@ -19,6 +19,19 @@ namespace FH.BatchUI
     [AddComponentMenu("fancyhub/Batch UI/Batch Canvas")]
     public sealed partial class BatchCanvas : UIBehaviour, ICanvasElement
     {
+        internal enum GraphicCallbackPhase { None, Prepare, Draw, Match }
+
+        internal readonly struct GraphicCallbackState
+        {
+            internal readonly GraphicCallbackPhase phase;
+            internal readonly BatchGraphic graphic;
+            internal GraphicCallbackState(GraphicCallbackPhase phase, BatchGraphic graphic)
+            {
+                this.phase = phase;
+                this.graphic = graphic;
+            }
+        }
+
         [SerializeField, Tooltip("Shared layer configuration. Layer order determines draw order.")]
         private BatchCanvasLayerConfig m_LayerConfig;
 
@@ -26,8 +39,7 @@ namespace FH.BatchUI
         private Canvas m_Canvas;
         [NonSerialized] private bool m_EventsRegistered;
         private bool m_Updating;
-        private bool m_RenderOrderDirty = true;
-        private bool m_UpdatingRenderOrder;
+        private GraphicCallbackState m_GraphicCallback;
         private int m_FontTextureRevision;
         private Canvas.WillRenderCanvases m_PreRenderHandler;
         private Action<Font> m_FontRebuiltHandler;
@@ -39,7 +51,6 @@ namespace FH.BatchUI
         partial void TrackEditorLayers();
         partial void UntrackEditorLayers();
         partial void PrepareEditorUpdate();
-        partial void CheckEditorGraphic(BatchGraphic graphic, ref bool skip, ref bool resourcesChanged);
 
         private BatchCanvasDataMgr LayerMgr
         {
@@ -47,7 +58,7 @@ namespace FH.BatchUI
             {
                 if (_LayerMgr == null)
                 {
-                    _LayerMgr = new BatchCanvasDataMgr((RectTransform)transform);
+                    _LayerMgr = new BatchCanvasDataMgr(this, (RectTransform)transform);
                     if (!isActiveAndEnabled) _LayerMgr.SetVisible(false);
                     TrackEditorLayers();
                 }
@@ -66,6 +77,7 @@ namespace FH.BatchUI
 
         protected override void OnDisable()
         {
+            ReportRestrictedChange("disable the BatchCanvas", this);
             if (!CanvasUpdateRegistry.IsRebuildingGraphics() && !CanvasUpdateRegistry.IsRebuildingLayout())
                 CanvasUpdateRegistry.UnRegisterCanvasElementForRebuild(this);
             _LayerMgr?.SetVisible(false);
@@ -74,6 +86,7 @@ namespace FH.BatchUI
 
         protected override void OnDestroy()
         {
+            ReportRestrictedChange("destroy the BatchCanvas", this);
             UnregisterEvents();
             UntrackEditorLayers();
             if (_LayerMgr != null)
@@ -99,12 +112,8 @@ namespace FH.BatchUI
 
                 PrepareEditorUpdate();
                 var state = new BatchGraphic.CanvasState(m_Canvas);
-                _LayerMgr.CheckGraphicDirty(in state, this);
+                _LayerMgr.Prepare(m_LayerConfig, in state);
                 if (!isActiveAndEnabled || _LayerMgr == null) return;
-                _LayerMgr.Prepare(m_LayerConfig);
-                if (!isActiveAndEnabled || _LayerMgr == null) return;
-                EnsureRenderOrder();
-
                 // Prepare every canvas before the registry rebuilds the meshes.
                 if (m_Canvas != null && !CanvasUpdateRegistry.IsRebuildingGraphics())
                     CanvasUpdateRegistry.RegisterCanvasElementForGraphicRebuild(this);
@@ -119,10 +128,7 @@ namespace FH.BatchUI
             m_Updating = true;
             try
             {
-                // Layout may have changed transforms after preparation.
-                var state = new BatchGraphic.CanvasState(m_Canvas);
-                _LayerMgr.CheckGraphicDirty(in state, this);
-                if (isActiveAndEnabled && _LayerMgr != null) _LayerMgr.Build();
+                _LayerMgr.Build();
             }
             finally { m_Updating = false; }
         }
@@ -132,6 +138,7 @@ namespace FH.BatchUI
 
         protected override void OnTransformParentChanged()
         {
+            ReportRestrictedChange("change the BatchCanvas hierarchy", this);
             base.OnTransformParentChanged();
             RefreshCanvas();
         }
@@ -158,16 +165,7 @@ namespace FH.BatchUI
 
         private void OnTransformChildrenChanged()
         {
-            if (!m_UpdatingRenderOrder) m_RenderOrderDirty = true;
-        }
-
-        private void EnsureRenderOrder()
-        {
-            if (!m_RenderOrderDirty || _LayerMgr == null) return;
-            m_RenderOrderDirty = false;
-            m_UpdatingRenderOrder = true;
-            try { _LayerMgr.SetAsLastSibling(); }
-            finally { m_UpdatingRenderOrder = false; }
+            ReportRestrictedChange("change the BatchCanvas hierarchy", this);
         }
 
         internal static Canvas FindCanvas(Transform start)
@@ -203,22 +201,61 @@ namespace FH.BatchUI
 
         internal void Register(BatchGraphic graphic)
         {
+            ReportRestrictedChange("register a graphic", graphic);
             // Graphics may still be active while this component is disabled.
             RegisterEvents();
             LayerMgr.OnRegister(graphic);
         }
 
-        internal void Unregister(BatchGraphic graphic) => _LayerMgr?.OnUnregister(graphic);
-        internal void NotifyHierarchyChanged(BatchGraphic graphic) => _LayerMgr?.OnHierarchyChanged(graphic);
-        internal void NotifyResourcesChanged(BatchGraphic graphic) => _LayerMgr?.OnResourcesChanged(graphic);
-
-        internal void CheckGraphicForEditor(BatchGraphic graphic, ref bool skip, ref bool resourcesChanged)
+        internal void Unregister(BatchGraphic graphic)
         {
-            CheckEditorGraphic(graphic, ref skip, ref resourcesChanged);
+            ReportRestrictedChange("unregister a graphic", graphic);
+            _LayerMgr?.OnUnregister(graphic);
+        }
+
+        internal void NotifyHierarchyChanged(BatchGraphic graphic)
+        {
+            ReportRestrictedChange("change graphic hierarchy or order", graphic);
+            _LayerMgr?.OnHierarchyChanged(graphic);
+        }
+
+        internal void NotifyResourcesChanged(BatchGraphic graphic)
+        {
+            ReportRestrictedChange("change graphic layer resources", graphic);
+            if (m_GraphicCallback.phase != GraphicCallbackPhase.None)
+            {
+                // Avoid recursively matching resources changed from a matching callback.
+                _LayerMgr?.RequestRematch();
+                return;
+            }
+            _LayerMgr?.OnResourcesChanged(graphic);
         }
 
         /// <summary>Rebuilds the draw order after reordering containers at runtime.</summary>
-        public void SetOrderDirty() => _LayerMgr?.MarkAllOrderDirty();
+        public void SetOrderDirty()
+        {
+            ReportRestrictedChange("change graphic order", this);
+            _LayerMgr?.MarkAllOrderDirty();
+        }
+
+        // Graphic callbacks may dirty geometry or request fonts/layout, but must not
+        // change registration, layer resources, or hierarchy on this BatchCanvas.
+        internal GraphicCallbackState BeginGraphicCallback(GraphicCallbackPhase phase, BatchGraphic graphic)
+        {
+            var previous = m_GraphicCallback;
+            m_GraphicCallback = new GraphicCallbackState(phase, graphic);
+            return previous;
+        }
+
+        internal void EndGraphicCallback(GraphicCallbackState previous) => m_GraphicCallback = previous;
+
+        private void ReportRestrictedChange(string change, UnityEngine.Object context)
+        {
+            if (m_GraphicCallback.phase == GraphicCallbackPhase.None) return;
+            Debug.LogError($"BatchCanvas: cannot {change} during a graphic {m_GraphicCallback.phase} callback " +
+                $"({(m_GraphicCallback.graphic != null ? m_GraphicCallback.graphic.name : "destroyed graphic")}). " +
+                "Make this change outside BatchUI callbacks.", context != null ? context : this);
+        }
 
         private void OnFontTextureRebuilt(Font font)
         {
@@ -227,5 +264,70 @@ namespace FH.BatchUI
         }
 
         private void OnFontChanged(BatchTextFont font) => _LayerMgr?.OnFontChanged(font);
+    }
+
+    // Owns the hidden UGUI objects used to submit the manager's layer meshes.
+    internal sealed class BatchCanvasRenderHost
+    {
+        private RectTransform m_Root;
+
+        internal BatchCanvasRenderHost(RectTransform owner)
+        {
+            m_Root = CreateStretchChild("__BatchCanvasRenderers", owner);
+            m_Root.SetAsFirstSibling();
+        }
+
+        internal BatchRendererLayer CreateLayer(BatchCanvas owner, RenderLayerDefinition definition, int index)
+        {
+            RectTransform child = CreateStretchChild("BatchCanvasRender " + index, m_Root);
+            return new BatchRendererLayer(owner, definition, child.gameObject.AddComponent<CanvasRenderer>());
+        }
+
+        internal void SetVisible(bool visible)
+        {
+            if (m_Root != null) m_Root.gameObject.SetActive(visible);
+        }
+
+        internal void UpdateRect(Vector2 pivot)
+        {
+            if (m_Root == null) return;
+            SetStretchPivot(m_Root, pivot);
+            for (int i = 0; i < m_Root.childCount; ++i)
+            {
+                if (m_Root.GetChild(i) is RectTransform child) SetStretchPivot(child, pivot);
+            }
+        }
+
+        internal void Destroy(bool immediate)
+        {
+            if (m_Root == null) return;
+            GameObject root = m_Root.gameObject;
+            m_Root = null;
+            root.SetActive(false);
+            if (immediate || !Application.isPlaying) UnityEngine.Object.DestroyImmediate(root);
+            else UnityEngine.Object.Destroy(root);
+        }
+
+        private static RectTransform CreateStretchChild(string name, RectTransform parent)
+        {
+            var gameObject = new GameObject(name, typeof(RectTransform));
+            gameObject.hideFlags = HideFlags.DontSave |HideFlags.HideInHierarchy;
+            //gameObject.hideFlags = HideFlags.DontSave ;
+            var rect = (RectTransform)gameObject.transform;
+            rect.SetParent(parent, false);
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            SetStretchPivot(rect, parent.pivot);
+            rect.localRotation = Quaternion.identity;
+            rect.localScale = Vector3.one;
+            return rect;
+        }
+
+        private static void SetStretchPivot(RectTransform rect, Vector2 pivot)
+        {
+            rect.pivot = pivot;
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
+        }
     }
 }

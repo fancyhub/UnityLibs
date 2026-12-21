@@ -9,6 +9,9 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
+#if ENABLE_PROFILER
+using Unity.Profiling;
+#endif
 
 namespace FH.BatchUI
 {
@@ -16,6 +19,10 @@ namespace FH.BatchUI
     [AddComponentMenu("fancyhub/Batch UI/Batch Text")]
     public sealed partial class BatchText : BatchGraphic
     {
+#if ENABLE_PROFILER
+        private static readonly ProfilerMarker RequestCharactersMarker = new ProfilerMarker("BatchUI.Text.RequestCharacters");
+        private static readonly ProfilerMarker PopulateMarker = new ProfilerMarker("BatchUI.Text.Populate");
+#endif
         [SerializeField] private BatchTextFont m_Font;
         [SerializeField, TextArea(3, 10)] private string m_Text = "";
         [SerializeField, Min(1)] private int m_FontSize = 14;
@@ -86,9 +93,13 @@ namespace FH.BatchUI
 
         protected internal override void PrepareForRender()
         {
+            base.PrepareForRender();
             Font font = currentFont;
             if (font == null || !font.dynamic || string.IsNullOrEmpty(m_Text)) return;
             int pixelSize = Mathf.Max(1, Mathf.RoundToInt(Mathf.Max(1, m_FontSize) * GetPixelsPerUnit()));
+#if ENABLE_PROFILER
+            using var sample = RequestCharactersMarker.Auto();
+#endif
             font.RequestCharactersInTexture(m_Text, pixelSize, m_FontStyle);
         }
 
@@ -142,7 +153,14 @@ namespace FH.BatchUI
             m_Generating = true;
             try
             {
-                if (!m_Generator.Populate(m_Text, settings)) return;
+                bool populated;
+#if ENABLE_PROFILER
+                using (PopulateMarker.Auto())
+#endif
+                {
+                    populated = m_Generator.Populate(m_Text, settings);
+                }
+                if (!populated) return;
                 IList<UIVertex> vertices = m_Generator.verts;
                 int vertexCount = vertices.Count - vertices.Count % 4;
                 // Some Unity versions append a degenerate sentinel quad.
@@ -201,5 +219,12 @@ namespace FH.BatchUI
             }
             return true;
         }
+
+        protected override void OnEnable()
+        {
+            base.OnEnable();
+            InvalidateGenerator();
+        }
+
     }
 }

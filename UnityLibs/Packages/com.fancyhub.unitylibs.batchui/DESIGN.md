@@ -16,11 +16,11 @@ Unity Canvas
       └─ 每个节点：RectTransform + CanvasRenderer + 一个 Mesh
 ```
 
-`BatchCanvas` 可与 Unity `Canvas` 放在同一节点，也可位于它的子树。图片 Prefab 可以不带 `Canvas`，但实例化后必须位于启用的 `BatchCanvas` 和 Unity `Canvas` 下。`BatchGraphic` 本身没有 `CanvasRenderer`；`BatchCanvas` 本身也不需要它。隐藏 Layer 节点不保存到场景或 Prefab，其 RectTransform 全拉伸并排在 BatchCanvas 的子节点末尾。
+`BatchCanvas` 可与 Unity `Canvas` 放在同一节点，也可位于它的子树。图片 Prefab 可以不带 `Canvas`，但实例化后必须位于启用的 `BatchCanvas` 和 Unity `Canvas` 下。`BatchGraphic` 本身没有 `CanvasRenderer`；`BatchCanvas` 本身也不需要它。渲染节点不保存到场景或 Prefab；其根节点创建时放在 BatchCanvas 的第一个子节点，后续不自动调整。
 
 ## Layer 是渲染输出单位
 
-一个 Layer 对应一个有序 Graphic 列表、一个 `BatchMeshRenderer`、一个 Mesh（单 submesh）和一个隐藏的 `CanvasRenderer`。Layer 列表的顺序决定这些输出节点的顺序；同一 Layer 内按照层级遍历顺序写入四边形。不同 Layer 的 Graphic 会按 Layer 归组，原始层级中跨 Layer 交错的遮挡关系不会保留。整组批量输出也排在同级普通 UGUI 元素之后。
+一个 Layer 对应一个有序 Graphic 列表、一个 `BatchMeshRenderer`、一个 Mesh（单 submesh）和一个 `CanvasRenderer`。Layer 列表的顺序决定这些输出节点的顺序；同一 Layer 内按照层级遍历顺序写入四边形。不同 Layer 的 Graphic 会按 Layer 归组，原始层级中跨 Layer 交错的遮挡关系不会保留。渲染根节点位于首位时，整组批量输出排在同级普通 UGUI 元素之前；上层应避免把其他节点插到它之前。
 
 Layer 的 `Type` 明确为 Atlas 或 Font。Graphic 只提交 `Layer Index + Sprite/Font + 显式 Material`；`Layer Index = -1` 时选择配置列表中的第一个匹配项，指定索引时只检查该项。Graphic 显式设置了 Material，就必须等于 Layer 的 Material；Graphic 未设置时继承 Layer Material。Atlas 用 `SpriteAtlas.CanBindTo` 匹配参考 Sprite，Font 用 Font 对象匹配。没有匹配项时不绘制该 Graphic，并报告错误。
 

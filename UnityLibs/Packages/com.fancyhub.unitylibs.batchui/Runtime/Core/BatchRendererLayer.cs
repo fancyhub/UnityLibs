@@ -8,6 +8,9 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.U2D;
+#if ENABLE_PROFILER
+using Unity.Profiling;
+#endif
 
 namespace FH.BatchUI
 {
@@ -52,29 +55,28 @@ namespace FH.BatchUI
     /// <summary>Runtime state and rendering resources for one BatchCanvas layer.</summary>
     internal sealed class BatchRendererLayer
     {
-        internal enum BuildResult
-        {
-            Complete,
-            Retry,
-        }
-
+#if ENABLE_PROFILER
+        private static readonly ProfilerMarker BuildMarker = new ProfilerMarker("BatchUI.Layer.Build");
+        private static readonly ProfilerMarker DrawMarker = new ProfilerMarker("BatchUI.Layer.Draw");
+        private static readonly ProfilerMarker ResizeMarker = new ProfilerMarker("BatchUI.Layer.ResizeBuffer");
+        private static readonly ProfilerMarker SubmitMarker = new ProfilerMarker("BatchUI.Layer.Submit");
+#endif
         private const int MaxQuads = 16000;
+        private readonly BatchCanvas owner;
         public readonly RenderLayerDefinition definition;
         public readonly List<BatchGraphic> graphics = new List<BatchGraphic>();
         public readonly BatchMeshRenderer buffer = new BatchMeshRenderer(32, MaxQuads);
         private readonly CanvasRenderer canvasRenderer;
-        public int quadCount;
         public Material sourceMaterial;
         public Texture texture;
-        private bool m_NeedsSubmit;
         public bool dirty = true;
         public bool orderDirty = true;
         private bool m_CapacityLimitReported;
-        private BatchRendererLayerOrderHelper _OrderHelper;
         private Font _LastFont;
 
-        internal BatchRendererLayer(RenderLayerDefinition settings, CanvasRenderer canvasRenderer)
+        internal BatchRendererLayer(BatchCanvas owner, RenderLayerDefinition settings, CanvasRenderer canvasRenderer)
         {
+            this.owner = owner;
             definition = settings;
             this.canvasRenderer = canvasRenderer;
 
@@ -94,56 +96,19 @@ namespace FH.BatchUI
             return ret;
         }
 
-        internal void BeginReorder()
-        {
-            _OrderHelper = default;
-            if (!orderDirty)
-                return;
-            _OrderHelper = new BatchRendererLayerOrderHelper(graphics);
-        }
-
-        internal void AddReorderedGraphic(BatchGraphic graphic)
-        {
-            _OrderHelper.Add(graphic);
-        }
-
-        internal void FinishReorder()
-        {
-            _OrderHelper.End();
-            orderDirty = false;
-        }
-
         internal void NotifyFontRebuilt(Font font)
         {
             if (definition.type == LayerType.Font && definition.font != null && font != null)
             {
                 if (definition.font.GetFont() == font)
-                {
                     MarkDirty();
-                    if (canvasRenderer != null) canvasRenderer.Clear();
-                }
             }
         }
 
-        internal void UpdateRect(Vector2 pivot)
+        internal void RefreshFont()
         {
-            if (canvasRenderer == null) return;
-            var rect = (RectTransform)canvasRenderer.transform;
-            rect.pivot = pivot;
-            rect.offsetMin = Vector2.zero;
-            rect.offsetMax = Vector2.zero;
-        }
-
-        internal void PrepareForRender()
-        {
-            //只有font 需要
             if (definition.type == LayerType.Font && definition.font != null)
             {
-                foreach (BatchGraphic graphic in graphics)
-                {
-                    if (graphic != null && graphic.isActiveAndEnabled) graphic.PrepareForRender();
-                }
-
                 var curFont = definition.font.GetFont();
                 if (_LastFont != curFont)
                 {
@@ -153,18 +118,13 @@ namespace FH.BatchUI
             }
         }
 
-        internal BuildResult BuildMesh()
+        internal void BuildMesh()
         {
-            if (!dirty)
-                return BuildResult.Complete;
-
-            m_NeedsSubmit = true;
-            if (!buffer.TryResizeForNextFrame())
-            {
-                quadCount = 0;
-                return BuildResult.Retry;
-            }
-
+            if (!dirty || orderDirty)
+                return;
+#if ENABLE_PROFILER
+            using var sample = BuildMarker.Auto();
+#endif
 
             //Font 模式下, texture 永远要处于更新状态
             if (definition.type == LayerType.Font && definition.font != null)
@@ -182,8 +142,12 @@ namespace FH.BatchUI
             buffer.PushMatrix(canvasRenderer.transform.worldToLocalMatrix);
             try
             {
+#if ENABLE_PROFILER
+                using var drawSample = DrawMarker.Auto();
+#endif
                 foreach (BatchGraphic graphic in graphics)
                 {
+                    // Draw callbacks can invalidate the layer or destroy its owner.
                     if (dirty) break;
                     if (graphic == null || !graphic.isActiveAndEnabled)
                     {
@@ -191,58 +155,60 @@ namespace FH.BatchUI
                         break;
                     }
                     graphic.ClearDataDirty();
-                    graphic.Draw(buffer);
+                    var previous = owner.BeginGraphicCallback(BatchCanvas.GraphicCallbackPhase.Draw, graphic);
+                    try { graphic.Draw(buffer); }
+                    finally { owner.EndGraphicCallback(previous); }
                 }
+            }
+            catch
+            {
+                dirty = true;
+                throw;
             }
             finally
             {
                 buffer.PopMatrix();
-
             }
 
-            if (dirty)
-            {
-                quadCount = 0;
-                return BuildResult.Retry;
-            }
+            if (dirty) return;
             if (buffer.exceedsLimit)
             {
                 if (!m_CapacityLimitReported)
                     Debug.LogError($"BatchCanvas: a layer exceeds the {MaxQuads} quad limit; this layer was skipped.", canvasRenderer.transform.parent.parent);
                 m_CapacityLimitReported = true;
-                quadCount = 0;
-                dirty = false;
-                return BuildResult.Complete;
+                canvasRenderer.Clear();
+                return;
             }
             m_CapacityLimitReported = false;
             if (buffer.overflowed)
             {
-                buffer.DeferResize();
-                quadCount = 0;
+#if ENABLE_PROFILER
+                using var resizeSample = ResizeMarker.Auto();
+#endif
+                buffer.ResizeForNextBuild();
                 dirty = true;
-                return BuildResult.Retry;
-            }
-            quadCount = buffer.quadCount;
-            dirty = false;
-            return BuildResult.Complete;
-        }
-
-        internal void SubmitMesh()
-        {
-            if (dirty || quadCount == 0)
-            {
-                canvasRenderer.Clear();
-                if (!dirty) m_NeedsSubmit = false;
                 return;
             }
-            if (!m_NeedsSubmit) return;
-
-            canvasRenderer.materialCount = 1;
-            canvasRenderer.SetMaterial(sourceMaterial, 0);
-            canvasRenderer.SetTexture(texture);
-            canvasRenderer.SetMesh(buffer.UpdateMesh());
-
-            m_NeedsSubmit = false;
+            if (buffer.quadCount == 0)
+            {
+                canvasRenderer.Clear();
+                return;
+            }
+            try
+            {
+#if ENABLE_PROFILER
+                using var submitSample = SubmitMarker.Auto();
+#endif
+                canvasRenderer.materialCount = 1;
+                canvasRenderer.SetMaterial(sourceMaterial, 0);
+                canvasRenderer.SetTexture(texture);
+                canvasRenderer.SetMesh(buffer.UpdateMesh());
+            }
+            catch
+            {
+                dirty = true;
+                throw;
+            }
         }
 
         internal void Destroy(bool immediate = false)
@@ -256,44 +222,6 @@ namespace FH.BatchUI
                     Object.DestroyImmediate(canvasRenderer.gameObject);
                 else
                     Object.Destroy(canvasRenderer.gameObject);
-            }
-        }
-
-        public struct BatchRendererLayerOrderHelper
-        {
-            private List<BatchGraphic> _GraphicList;
-            public int _Index;
-            internal BatchRendererLayerOrderHelper(List<BatchGraphic> list)
-            {
-                _Index = 0;
-                _GraphicList = list;
-            }
-
-            public void End()
-            {
-                if (_GraphicList == null)
-                    return;
-
-                for (int i = _GraphicList.Count - 1; i >= _Index; --i)
-                {
-                    _GraphicList.RemoveAt(i);
-                }
-            }
-
-            public void Add(BatchGraphic graphic)
-            {
-                if (_GraphicList == null)
-                    return;
-
-                if (_Index < _GraphicList.Count)
-                {
-                    _GraphicList[_Index] = graphic;
-                }
-                else
-                {
-                    _GraphicList.Add(graphic);
-                }
-                _Index++;
             }
         }
     }

@@ -22,7 +22,6 @@ namespace FH.BatchUI.Editor
         public override void OnGUI(Rect position, SerializedProperty property, GUIContent label)
         {
             EditorGUI.BeginProperty(position, label, property);
-            MigrateLegacySettings(property);
             float line = EditorGUIUtility.singleLineHeight;
             float step = line + EditorGUIUtility.standardVerticalSpacing;
             Rect row = new Rect(position.x, position.y, position.width, line);
@@ -47,30 +46,6 @@ namespace FH.BatchUI.Editor
                 --EditorGUI.indentLevel;
             }
             EditorGUI.EndProperty();
-        }
-
-        private static void MigrateLegacySettings(SerializedProperty property)
-        {
-            SerializedProperty atlas = property.FindPropertyRelative("m_Atlas");
-            SerializedProperty font = property.FindPropertyRelative("m_Font");
-            SerializedProperty type = property.FindPropertyRelative("m_LayerType");
-            SerializedProperty oldType = property.FindPropertyRelative("m_Type");
-            if (atlas.hasMultipleDifferentValues || font.hasMultipleDifferentValues ||
-                type.hasMultipleDifferentValues || oldType.hasMultipleDifferentValues) return;
-            Object oldAtlas = atlas.objectReferenceValue;
-            Object oldFont = font.objectReferenceValue;
-            if (oldAtlas != null)
-                property.FindPropertyRelative("m_AtlasSettings").FindPropertyRelative("m_Atlas").objectReferenceValue = oldAtlas;
-            if (type.intValue == 0)
-            {
-                int previous = oldType.intValue;
-                type.intValue = previous == (int)LayerType.Atlas || previous == (int)LayerType.Font
-                    ? previous : oldFont != null && oldAtlas == null
-                        ? (int)LayerType.Font : (int)LayerType.Atlas;
-            }
-            if (oldAtlas != null) atlas.objectReferenceValue = null;
-            if (oldFont != null) font.objectReferenceValue = null;
-            if (oldType.intValue != 0) oldType.intValue = 0;
         }
     }
 }

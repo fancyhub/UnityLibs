@@ -8,12 +8,13 @@
 
 using System;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace FH.BatchUI
 {
     /// <summary>A Sprite graphic rendered by a BatchCanvas.</summary>
     [AddComponentMenu("fancyhub/Batch UI/Batch Image")]
-    public partial class BatchImage : BatchGraphic
+    public partial class BatchImage : BatchGraphic, ILayoutElement
     {
         public enum ImageType { Simple, Sliced, Filled, Circle }
         public enum FillMethod { Horizontal, Vertical, Radial360 }
@@ -46,6 +47,8 @@ namespace FH.BatchUI
         [SerializeField] private SlicedParam m_SlicedParam = new SlicedParam { fillCenter = true };
         [SerializeField] private FillParam m_FillParam = new FillParam { origin = FillOrigin.Left, amount = 1f, clockwise = true };
         [SerializeField] private CircleParam m_CircleParam = new CircleParam { segments = 32 };
+
+        private bool m_LayoutDirty;
 
         //// Retain the old serialized fields so existing assets can migrate their values.
         //[SerializeField, HideInInspector] private bool m_FillCenter = true;
@@ -168,5 +171,65 @@ namespace FH.BatchUI
                 default: renderer.DrawSprite(m_Sprite, rect, color, source); break;
             }
         }
+
+        public float pixelsPerUnit
+        {
+            get
+            {
+                float reference = canvas != null ? canvas.referencePixelsPerUnit : 100f;
+                return m_Sprite != null && reference > 0f ? m_Sprite.pixelsPerUnit / reference : 1f;
+            }
+        }
+
+        protected override void OnEnable()
+        {
+            base.OnEnable();
+            SetLayoutDirty();
+        }
+
+        protected override void OnDisable()
+        {
+            if (rectTransform != null) LayoutRebuilder.MarkLayoutForRebuild(rectTransform);
+            base.OnDisable();
+        }
+
+        public override void FlushLayout()
+        {
+            if (!m_LayoutDirty || !isActiveAndEnabled) return;
+            m_LayoutDirty = false;
+            LayoutRebuilder.MarkLayoutForRebuild(rectTransform);
+        }
+
+        private void SetLayoutDirty()
+        {
+            m_LayoutDirty = true;
+            if (batchCanvas == null && isActiveAndEnabled && !CanvasUpdateRegistry.IsRebuildingLayout())
+                FlushLayout();
+        }
+
+        internal override void OnBatchCanvasChanged()
+        {
+            if (m_LayoutDirty && batchCanvas == null && isActiveAndEnabled &&
+                !CanvasUpdateRegistry.IsRebuildingLayout())
+                FlushLayout();
+        }
+
+        public void SetNativeSize()
+        {
+            if (m_Sprite == null || pixelsPerUnit <= 0f) return;
+            rectTransform.anchorMax = rectTransform.anchorMin;
+            rectTransform.sizeDelta = m_Sprite.rect.size / pixelsPerUnit;
+            SetVerticesDirty();
+        }
+
+        public void CalculateLayoutInputHorizontal() { }
+        public void CalculateLayoutInputVertical() { }
+        public float minWidth => 0f;
+        public float preferredWidth => m_Sprite != null ? m_Sprite.rect.width / pixelsPerUnit : 0f;
+        public float flexibleWidth => -1f;
+        public float minHeight => 0f;
+        public float preferredHeight => m_Sprite != null ? m_Sprite.rect.height / pixelsPerUnit : 0f;
+        public float flexibleHeight => -1f;
+        public int layoutPriority => 0;
     }
 }

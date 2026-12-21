@@ -12,7 +12,7 @@ namespace FH.BatchUI
 {
     /// <summary>A shared font reference that can be overridden at runtime.</summary>
     [CreateAssetMenu(fileName = "BatchTextFont", menuName = "fancyhub/Batch UI/Text Font")]
-    public sealed class BatchTextFont : ScriptableObject
+    public sealed partial class BatchTextFont : ScriptableObject
     {
         [SerializeField] private Font m_Font;
         [NonSerialized] private Font m_OverrideFont;
@@ -46,14 +46,5 @@ namespace FH.BatchUI
             m_OverrideFont = null;
         }
 
-#if UNITY_EDITOR
-        private int m_Revision;
-        internal int revision => m_Revision;
-
-        private void OnValidate()
-        {
-            System.Threading.Interlocked.Increment(ref m_Revision);
-        }
-#endif
     }
 }

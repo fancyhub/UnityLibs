@@ -234,5 +234,25 @@ namespace FH.BatchUI
             while (magnitude >= 10d) { magnitude /= 10d; ++count; }
             return count;
         }
+
+        protected override void OnEnable()
+        {
+            base.OnEnable();
+            StopAnimation();
+        }
+
+        protected override void OnDisable()
+        {
+            if (m_Animating) m_Progress = 1f;
+            StopAnimation();
+            base.OnDisable();
+        }
+
+        private void Update()
+        {
+            if (!Application.isPlaying || !m_Animating) return;
+            AdvanceAnimation(Time.unscaledDeltaTime);
+        }
+
     }
 }

@@ -38,6 +38,7 @@ namespace FH.BatchUI
             {
                 m_HierarchyObserver = null;
                 m_ConfigurationDirty = false;
+                LayerMgr.CheckEditorGraphics(null);
                 return;
             }
 
@@ -50,12 +51,7 @@ namespace FH.BatchUI
             }
             if (m_HierarchyObserver == null) m_HierarchyObserver = new HierarchyObserver(this);
             m_HierarchyObserver.BeginCheck();
-        }
-
-        partial void CheckEditorGraphic(BatchGraphic graphic, ref bool skip, ref bool resourcesChanged)
-        {
-            resourcesChanged = graphic.ConsumeValidatePending();
-            skip = m_HierarchyObserver != null && !m_HierarchyObserver.Observe(graphic);
+            LayerMgr.CheckEditorGraphics(m_HierarchyObserver);
         }
     }
 }

@@ -7,44 +7,54 @@
 
 using System.Collections.Generic;
 using UnityEngine;
+#if ENABLE_PROFILER
+using Unity.Profiling;
+#endif
 
 namespace FH.BatchUI
 {
     /// <summary>Owns the runtime layers and coordinates their rendering resources.</summary>
-    internal sealed class BatchCanvasDataMgr
+    internal sealed partial class BatchCanvasDataMgr
     {
+#if ENABLE_PROFILER
+        private static readonly ProfilerMarker PrepareMarker = new ProfilerMarker("BatchUI.Prepare");
+        private static readonly ProfilerMarker CreateLayersMarker = new ProfilerMarker("BatchUI.CreateLayers");
+        private static readonly ProfilerMarker RemoveInvalidMarker = new ProfilerMarker("BatchUI.RemoveInvalidGraphics");
+        private static readonly ProfilerMarker RematchLayersMarker = new ProfilerMarker("BatchUI.RematchLayers");
+        private static readonly ProfilerMarker ResourceChangeMarker = new ProfilerMarker("BatchUI.ResourceChange");
+        private static readonly ProfilerMarker PrepareGraphicsMarker = new ProfilerMarker("BatchUI.PrepareGraphics");
+        private static readonly ProfilerMarker ReorderLayersMarker = new ProfilerMarker("BatchUI.ReorderLayers");
+        private static readonly ProfilerMarker BuildMarker = new ProfilerMarker("BatchUI.Build");
+#endif
         private RectTransform _BatchCavnasRectTran;
-        private RectTransform _CanvasRendersRoot;
+        private readonly BatchCanvas _Owner;
+        private readonly BatchCanvasRenderHost _RenderHost;
         private readonly List<BatchRendererLayer> m_Layers = new List<BatchRendererLayer>();
         private BatchCanvasLayerConfig _LastConfig;
         private bool _RebuildAll = false;
-#if UNITY_EDITOR
-        private int _LastConfigRevision = 0;
-#endif
         private bool _Destroyed = false;
         private bool _LayersInitialized;
         private int _UpdateDepth;
         private bool _DestroyImmediate;
 
+        partial void CheckEditorConfiguration(BatchCanvasLayerConfig config, ref bool shouldCreate);
+
         internal sealed class GraphicData
         {
             public int layer;
-            public string error;
             public BatchGraphic graphic;
         }
 
         private readonly Dictionary<int, GraphicData> m_GraphicDict = new();
 
 
-        internal int count => m_Layers.Count;
         internal int graphicCount => m_GraphicDict.Count;
-        internal BatchRendererLayer this[int index] => m_Layers[index];
 
-        internal BatchCanvasDataMgr(RectTransform batchCanvasRecty)
+        internal BatchCanvasDataMgr(BatchCanvas owner, RectTransform batchCanvasRecty)
         {
+            _Owner = owner;
             _BatchCavnasRectTran = batchCanvasRecty;
-            if (_CanvasRendersRoot == null)
-                _CanvasRendersRoot = _CreateStretchChildRect("Batch Canvas Renderers", _BatchCavnasRectTran);
+            _RenderHost = new BatchCanvasRenderHost(_BatchCavnasRectTran);
         }
 
         internal void OnRegister(BatchGraphic graphic)
@@ -122,38 +132,14 @@ namespace FH.BatchUI
             try
             {
                 foreach (BatchGraphic graphic in m_GraphicScratch)
-                    if (!_Destroyed && graphic != null && IsRegistered(graphic)) graphic.FlushLayout();
-            }
-            finally { m_GraphicScratch.Clear(); }
-        }
-
-        internal void CheckGraphicDirty(in BatchGraphic.CanvasState state, BatchCanvas owner)
-        {
-            m_GraphicScratch.Clear();
-            foreach (var p in m_GraphicDict)
-            {
-                if (p.Value.graphic != null)
-                    m_GraphicScratch.Add(p.Value.graphic);
-            }
-            try
-            {
-                foreach (BatchGraphic graphic in m_GraphicScratch)
                 {
-                    if (_Destroyed || owner == null || graphic == null || !IsRegistered(graphic)) continue;
-                    graphic.FlushLayout();
-                    if (_Destroyed || owner == null || !IsRegistered(graphic)) continue;
-                    bool skip = false;
-                    bool resourcesChanged = false;
-                    owner.CheckGraphicForEditor(graphic, ref skip, ref resourcesChanged);
-                    if (!IsRegistered(graphic)) continue;
-                    if (resourcesChanged) OnResourcesChanged(graphic);
-                    if (!skip && graphic.CheckDataDirty(in state)) OnGraphicDirty(graphic);
+                    if (_Destroyed || graphic == null || !IsRegistered(graphic)) continue;
+                    var previous = _Owner.BeginGraphicCallback(BatchCanvas.GraphicCallbackPhase.Prepare, graphic);
+                    try { graphic.FlushLayout(); }
+                    finally { _Owner.EndGraphicCallback(previous); }
                 }
             }
-            finally
-            {
-                m_GraphicScratch.Clear();
-            }
+            finally { m_GraphicScratch.Clear(); }
         }
 
         internal void DetachGraphics(BatchCanvas owner)
@@ -162,16 +148,13 @@ namespace FH.BatchUI
                 if (entry.graphic != null) entry.graphic.DetachBatchCanvas(owner);
         }
 
-        internal void OnGraphicDirty(BatchGraphic graphic)
-        {
-            if (_Destroyed || graphic == null || !m_GraphicDict.TryGetValue(graphic.GetInstanceID(), out var entry)) return;
-            _GetLayer(entry.layer)?.MarkDirty();
-        }
-
         internal void OnResourcesChanged(BatchGraphic graphic)
         {
             if (_Destroyed || graphic == null || !m_GraphicDict.TryGetValue(graphic.GetInstanceID(), out var entry)) return;
             if (_RebuildAll) return;
+#if ENABLE_PROFILER
+            using var sample = ResourceChangeMarker.Auto();
+#endif
             int next = _FindLayerIndex(graphic);
             if (entry.layer != next)
             {
@@ -180,6 +163,13 @@ namespace FH.BatchUI
                 _GetLayer(next)?.MarkOrderDirty();
             }
             else _GetLayer(next)?.MarkDirty();
+        }
+
+        internal void RequestRematch()
+        {
+            if (_Destroyed) return;
+            _RebuildAll = true;
+            MarkAllOrderDirty();
         }
 
         internal void OnFontRebuilt(Font font)
@@ -203,27 +193,11 @@ namespace FH.BatchUI
         {
             if (_Destroyed)
                 return;
-            if (_CanvasRendersRoot != null)
-            {
-                _CanvasRendersRoot.pivot = pivot;
-                _CanvasRendersRoot.offsetMin = Vector2.zero;
-                _CanvasRendersRoot.offsetMax = Vector2.zero;
-            }
+            _RenderHost.UpdateRect(pivot);
             foreach (BatchRendererLayer layer in m_Layers)
             {
-                layer.UpdateRect(pivot);
                 layer.MarkDirty();
             }
-        }
-
-        internal void MarkDirty(int index)
-        {
-            _GetLayer(index)?.MarkDirty();
-        }
-
-        internal void MarkOrderDirty(int index)
-        {
-            _GetLayer(index)?.MarkOrderDirty();
         }
 
         internal void MarkAllOrderDirty()
@@ -240,15 +214,7 @@ namespace FH.BatchUI
 
         internal void SetVisible(bool visible)
         {
-            if (_CanvasRendersRoot != null)
-            {
-                _CanvasRendersRoot.gameObject.SetActive(visible);
-            }
-        }
-
-        internal void SetAsLastSibling()
-        {
-            if (_CanvasRendersRoot != null) _CanvasRendersRoot.SetAsLastSibling();
+            _RenderHost.SetVisible(visible);
         }
 
 
@@ -274,43 +240,48 @@ namespace FH.BatchUI
                 layer.Destroy(_DestroyImmediate);
             m_Layers.Clear();
             m_GraphicDict.Clear();
-            if (_CanvasRendersRoot != null)
-            {
-                _CanvasRendersRoot.gameObject.SetActive(false);
-                if (_DestroyImmediate || !Application.isPlaying) Object.DestroyImmediate(_CanvasRendersRoot.gameObject);
-                else Object.Destroy(_CanvasRendersRoot.gameObject);
-                _CanvasRendersRoot = null;
-            }
+            _RenderHost.Destroy(_DestroyImmediate);
         }
 
-        internal void Prepare(BatchCanvasLayerConfig config)
+        // Prepare runs before UGUI layout. Callbacks may dirty geometry or rebuild
+        // fonts, but must not change registration, layer resources, or hierarchy.
+        internal void Prepare(BatchCanvasLayerConfig config, in BatchGraphic.CanvasState state)
         {
             if (_Destroyed) return;
+#if ENABLE_PROFILER
+            using var sample = PrepareMarker.Auto();
+#endif
             ++_UpdateDepth;
             try
             {
-                _BuildStep_CreateRendererLayers(config);
+                CreateLayersIfNeeded(config);
                 if (_Destroyed) return;
-                _BuildStep_RemvoeInvalidGraphics();
-                _BuildStep_RefindAllLayerIndex();
-                _BuildStep_ReorderRendererLayerGraphics();
-                _BuildStep_PrepareForRenderer();
+                RemoveInvalidGraphics();
+                RematchLayersIfNeeded();
+                PrepareGraphics(in state);
+                if (_Destroyed || _RebuildAll) return;
+                ReorderLayersIfNeeded();
             }
             finally { _EndUpdate(); }
         }
 
+        // Build accepts font rebuild notifications; structural/resource changes
+        // from graphic callbacks violate the same contract as Prepare.
         internal void Build()
         {
             if (_Destroyed) return;
+#if ENABLE_PROFILER
+            using var sample = BuildMarker.Auto();
+#endif
             ++_UpdateDepth;
             try
             {
-                // Layout or a callback may have changed the hierarchy since Prepare.
-                _BuildStep_RemvoeInvalidGraphics();
-                _BuildStep_RefindAllLayerIndex();
-                _BuildStep_ReorderRendererLayerGraphics();
-                _BuildStep_GenMesh();
-                if (!_Destroyed) _BuildStep_SubmitMesh();
+                // Layers whose order changed after Prepare are rebuilt next time.
+                foreach (BatchRendererLayer layer in m_Layers)
+                {
+                    if (_Destroyed) break;
+                    layer.BuildMesh();
+                }
             }
             finally { _EndUpdate(); }
         }
@@ -320,52 +291,36 @@ namespace FH.BatchUI
             if (--_UpdateDepth == 0 && _Destroyed) _DestroyResources();
         }
 
-        private void _BuildStep_CreateRendererLayers(BatchCanvasLayerConfig config)
+        private void CreateLayersIfNeeded(BatchCanvasLayerConfig config)
         {
-            //1. check param
-            {
-                bool shouldCreate = !_LayersInitialized || _LastConfig != config;
-#if UNITY_EDITOR
-                if (!Application.isPlaying && config != null && _LastConfigRevision != config.revision)
-                    shouldCreate = true;
+            bool shouldCreate = !_LayersInitialized || _LastConfig != config;
+            CheckEditorConfiguration(config, ref shouldCreate);
+            if (!shouldCreate) return;
+#if ENABLE_PROFILER
+            using var sample = CreateLayersMarker.Auto();
 #endif
-                if (!shouldCreate)
-                    return;
 
-                _LayersInitialized = true;
-                _LastConfig = config;
-#if UNITY_EDITOR
-                if (config != null)
-                    _LastConfigRevision = config.revision;
-#endif
-            }
+            _LayersInitialized = true;
+            _LastConfig = config;
+            _RebuildAll = true;
+            foreach (var layer in m_Layers) layer.Destroy();
+            m_Layers.Clear();
 
-            //2. destroy old
-            {
-                foreach (var p in m_Layers)
-                    p.Destroy();
-                m_Layers.Clear();
-            }
-
-            //3. create new 
-            if (_LastConfig != null)
+            if (config != null)
             {
                 var definitions = config.layers;
                 for (int i = 0; i < definitions.Count; ++i)
-                {
-                    var sub = _CreateStretchChildRect("BatchCanvasRender " + i, _CanvasRendersRoot);
-                    var canvasRenderer = sub.gameObject.AddComponent<CanvasRenderer>();
-                    m_Layers.Add(new BatchRendererLayer(new RenderLayerDefinition(definitions[i]), canvasRenderer));
-                }
+                    m_Layers.Add(_RenderHost.CreateLayer(_Owner, new RenderLayerDefinition(definitions[i]), i));
             }
-
-            _RebuildAll = true;
         }
 
 
         private static List<int> s_TempForRemove = new List<int>();
-        private void _BuildStep_RemvoeInvalidGraphics()
+        private void RemoveInvalidGraphics()
         {
+#if ENABLE_PROFILER
+            using var sample = RemoveInvalidMarker.Auto();
+#endif
             s_TempForRemove.Clear();
             foreach (var p in m_GraphicDict)
             {
@@ -380,10 +335,13 @@ namespace FH.BatchUI
                 m_GraphicDict.Remove(p);
         }
 
-        private void _BuildStep_RefindAllLayerIndex()
+        private void RematchLayersIfNeeded()
         {
             if (!_RebuildAll)
                 return;
+#if ENABLE_PROFILER
+            using var sample = RematchLayersMarker.Auto();
+#endif
             _RebuildAll = false;
 
             foreach (var p in m_GraphicDict)
@@ -395,7 +353,7 @@ namespace FH.BatchUI
                 p.MarkOrderDirty();
         }
 
-        private void _BuildStep_ReorderRendererLayerGraphics()
+        private void ReorderLayersIfNeeded()
         {
             bool hasOrderDirty = false;
             foreach (var p in m_Layers)
@@ -408,50 +366,65 @@ namespace FH.BatchUI
             }
             if (hasOrderDirty)
             {
+#if ENABLE_PROFILER
+                using var sample = ReorderLayersMarker.Auto();
+#endif
                 var all = _CollectAll(_BatchCavnasRectTran);
                 try
                 {
                     foreach (BatchRendererLayer layer in m_Layers)
-                        layer.BeginReorder();
+                        if (layer.orderDirty) layer.graphics.Clear();
 
                     foreach (var p in all)
                     {
                         if (p == null || !m_GraphicDict.TryGetValue(p.GetInstanceID(), out var entry))
                             continue;
 
-                        if (entry.layer >= 0 && entry.layer < m_Layers.Count)
-                            m_Layers[entry.layer].AddReorderedGraphic(p);
+                        if (entry.layer >= 0 && entry.layer < m_Layers.Count && m_Layers[entry.layer].orderDirty)
+                            m_Layers[entry.layer].graphics.Add(p);
                     }
 
                     foreach (BatchRendererLayer layer in m_Layers)
-                        layer.FinishReorder();
+                        layer.orderDirty = false;
                 }
                 finally { _CollectScratch.Clear(); }
             }
         }
 
-        private void _BuildStep_PrepareForRenderer()
+        private void PrepareGraphics(in BatchGraphic.CanvasState state)
         {
-            foreach (var p in m_Layers)
-            {
-                if (_Destroyed) break;
-                p.PrepareForRender(); // 可能会触发font的变化
-            }
-        }
+#if ENABLE_PROFILER
+            using var sample = PrepareGraphicsMarker.Auto();
+#endif
+            m_GraphicScratch.Clear();
+            foreach (GraphicData entry in m_GraphicDict.Values)
+                if (entry.graphic != null) m_GraphicScratch.Add(entry.graphic);
 
-        private void _BuildStep_GenMesh()
-        {
+            try
+            {
+                foreach (BatchGraphic graphic in m_GraphicScratch)
+                {
+                    if (_Destroyed || graphic == null || !graphic.isActiveAndEnabled ||
+                        !m_GraphicDict.TryGetValue(graphic.GetInstanceID(), out var entry)) continue;
+                    var previous = _Owner.BeginGraphicCallback(BatchCanvas.GraphicCallbackPhase.Prepare, graphic);
+                    try
+                    {
+                        if (entry.layer >= 0) graphic.PrepareForRender();
+                        else graphic.FlushLayout();
+                    }
+                    finally { _Owner.EndGraphicCallback(previous); }
+
+                    if (_Destroyed || graphic == null || !m_GraphicDict.TryGetValue(graphic.GetInstanceID(), out entry)) continue;
+                    if (graphic.CheckDataDirty(in state)) _GetLayer(entry.layer)?.MarkDirty();
+                }
+            }
+            finally { m_GraphicScratch.Clear(); }
+
             foreach (BatchRendererLayer layer in m_Layers)
             {
                 if (_Destroyed) break;
-                layer.BuildMesh();
+                layer.RefreshFont();
             }
-        }
-
-        private void _BuildStep_SubmitMesh()
-        {
-            foreach (BatchRendererLayer layer in m_Layers)
-                layer.SubmitMesh();
         }
 
         private BatchRendererLayer _GetLayer(int layerIndex)
@@ -466,7 +439,12 @@ namespace FH.BatchUI
         {
             if (graphic == null)
                 return -1;
-            if (!graphic.TryGetLayerResources(out var graphicLayerDefinition))
+            GraphicLayerDefine graphicLayerDefinition;
+            bool hasResources;
+            var previous = _Owner.BeginGraphicCallback(BatchCanvas.GraphicCallbackPhase.Match, graphic);
+            try { hasResources = graphic.TryGetLayerResources(out graphicLayerDefinition); }
+            finally { _Owner.EndGraphicCallback(previous); }
+            if (!hasResources)
                 return -1;
 
             int selected = graphicLayerDefinition.layerIndex;
@@ -491,21 +469,5 @@ namespace FH.BatchUI
             return _CollectScratch;
         }
 
-        private static RectTransform _CreateStretchChildRect(string name, RectTransform parent)
-        {
-            var gameObject = new GameObject(name, typeof(RectTransform));
-            gameObject.hideFlags = HideFlags.HideInHierarchy | HideFlags.DontSave;
-            RectTransform rect = (RectTransform)gameObject.transform;
-            rect.SetParent(parent.transform, false);
-            rect.anchorMin = Vector2.zero;
-            rect.anchorMax = Vector2.one;
-            rect.pivot = parent.pivot;
-            rect.offsetMin = Vector2.zero;
-            rect.offsetMax = Vector2.zero;
-            rect.localRotation = Quaternion.identity;
-            rect.localScale = Vector3.one;
-
-            return rect;
-        }
     }
 }
