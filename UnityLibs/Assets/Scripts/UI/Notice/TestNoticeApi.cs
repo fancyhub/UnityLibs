@@ -4,17 +4,22 @@
  * Title   : 
  * Desc    : 
 *************************************************************************************/
-#if UNITY_EDITOR
+
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using UnityEditor;
 using UnityEngine;
 using FH;
 
 namespace Game
 {
-    public class TestNoticeApi : MonoBehaviour
+    public partial class TestNoticeApi : MonoBehaviour
+    {
+    }
+
+
+#if UNITY_EDITOR
+    public partial class TestNoticeApi
     {
         public enum ENoticeViewType
         {
@@ -41,7 +46,6 @@ namespace Game
 
 
         [FH.Omi.Button]
-        [UnityEngine.ContextMenu("Show")]
         public void Show()
         {
             if (!Application.isPlaying)
@@ -99,5 +103,5 @@ namespace Game
             }
         }
     }
-}
 #endif
+}

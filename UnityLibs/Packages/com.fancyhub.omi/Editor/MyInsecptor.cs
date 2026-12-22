@@ -1,43 +1,100 @@
 /*************************************************************************************
  * Author  : cunyu.fan
- * Time    : 2024/1/24
- * Title   : 
- * Desc    : 
+ * Title   : Omi Inspector
+ * Desc    : Custom Unity Inspector and target/member metadata reflection model
 *************************************************************************************/
 
 using System;
-
-using UnityEngine;
-using UnityEditor;
 using System.Collections.Generic;
 using System.Reflection;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.Serialization;
 
 namespace FH.Omi.Editor
 {
-    //[CanEditMultipleObjects]
+    [CanEditMultipleObjects]
     [CustomEditor(typeof(UnityEngine.MonoBehaviour), true)]
     public class MyInspector : UnityEditor.Editor
     {
         protected MyTargetInfo _TargetInfo;
+        private string _SearchFilter = string.Empty;
 
         protected virtual void OnEnable()
         {
-            _TargetInfo = new MyTargetInfo(target, serializedObject);
+            if (target != null)
+                _TargetInfo = new MyTargetInfo(target, serializedObject);
         }
 
         public override void OnInspectorGUI()
         {
-            serializedObject.Update();
-            EditorGUILayout.PropertyField(serializedObject.FindProperty("m_Script"));
+            if (_TargetInfo == null || target == null)
+            {
+                base.OnInspectorGUI();
+                return;
+            }
 
-            OmiEditorGUI.DrawGroup(_TargetInfo.Group);
+            serializedObject.Update();
+            Type targetType = target.GetType();
+            if (!targetType.IsDefined(typeof(HideMonoScriptAttribute), true))
+            {
+                var scriptProp = serializedObject.FindProperty("m_Script");
+                if (scriptProp != null)
+                {
+                    using (new EditorGUI.DisabledScope(true))
+                    {
+                        EditorGUILayout.PropertyField(scriptProp);
+                    }
+                }
+            }
+
+            foreach (var typeBox in targetType.GetCustomAttributes<TypeInfoBoxAttribute>(true))
+            {
+                EditorGUILayout.HelpBox(typeBox.Message, OmiMemberResolver.ToUnityMessageType(typeBox.InfoMessageType));
+            }
+
+            bool isSearchable = targetType.IsDefined(typeof(SearchableAttribute), true);
+            if (isSearchable)
+            {
+                _SearchFilter = EditorGUILayout.TextField(_SearchFilter, EditorStyles.toolbarSearchField);
+                EditorGUILayout.Space(2f);
+            }
+
+            OmiEditorGUI.SetActiveSearchFilter(isSearchable ? _SearchFilter : null);
+            try
+            {
+                OmiEditorGUI.DrawGroup(_TargetInfo.Group, _TargetInfo);
+            }
+            finally
+            {
+                OmiEditorGUI.SetActiveSearchFilter(null);
+            }
 
             serializedObject.ApplyModifiedProperties();
         }
     }
 
+    [CanEditMultipleObjects]
+    [CustomEditor(typeof(UnityEngine.ScriptableObject), true)]
+    public class MyScriptableObjectInspector : MyInspector
+    {
+    }
+
     public sealed class MyTargetInfo
     {
+        private static readonly HashSet<Type> _StopBaseTypes = new HashSet<Type>
+        {
+            typeof(object),
+            typeof(UnityEngine.Object),
+            typeof(Component),
+            typeof(Behaviour),
+            typeof(MonoBehaviour),
+            typeof(ScriptableObject),
+            typeof(EditorWindow),
+            typeof(OmiEditorWindow),
+            typeof(OmiMenuEditorWindow),
+        };
+
         public readonly UnityEngine.Object Target;
         public readonly SerializedObject SerializedObject;
         private List<MyMemberInfo> _MemberList;
@@ -45,8 +102,8 @@ namespace FH.Omi.Editor
 
         public MyTargetInfo(UnityEngine.Object target, SerializedObject so)
         {
-            this.Target = target;
-            this.SerializedObject = so;
+            Target = target;
+            SerializedObject = so;
         }
 
         public GroupNode Group
@@ -56,20 +113,27 @@ namespace FH.Omi.Editor
                 if (_Group != null)
                     return _Group;
 
-                List<MyMemberInfo> member_list = MemberList;
+                List<MyMemberInfo> memberList = MemberList;
                 _Group = new GroupNode(null);
 
-                foreach (var p in member_list)
+                foreach (var member in memberList)
                 {
                     string path = null;
-                    foreach (var attr in p.MemberInfo.GetCustomAttributes<GroupAttribute>())
+                    int maxDepth = -1;
+                    foreach (var attr in member.MemberInfo.GetCustomAttributes<GroupAttribute>())
                     {
-                        path = attr.Path;
                         _Group.AddChildWithAttribute(attr);
+                        int depth = string.IsNullOrEmpty(attr.Path) ? 0 : attr.Path.Split('/').Length;
+                        if (depth >= maxDepth)
+                        {
+                            maxDepth = depth;
+                            path = attr.Path;
+                        }
                     }
-                    _Group.AddMember(path, p);
+                    _Group.AddMember(path, member);
                 }
 
+                _Group.SortTree();
                 return _Group;
             }
         }
@@ -88,148 +152,136 @@ namespace FH.Omi.Editor
 
         private List<MyMemberInfo> _CreateMemberInfoList()
         {
-            var ret = new List<MyMemberInfo>();
+            var result = new List<MyMemberInfo>();
+            int declIndex = 0;
 
-            Type type = Target.GetType();
-
-            Type tt = type;
-            List<Type> all_parents = new List<Type>();
-            for (; ; )
+            var hierarchy = new List<Type>();
+            for (Type current = Target.GetType(); current != null && !_StopBaseTypes.Contains(current); current = current.BaseType)
             {
-                if (tt == typeof(UnityEngine.Object))
-                    break;
-                if (tt == typeof(System.Object))
-                    break;
-
-                all_parents.Add(tt);
-                tt = tt.BaseType;
+                hierarchy.Add(current);
             }
+            hierarchy.Reverse();
 
-            all_parents.Reverse();
-
-            foreach (var t3 in all_parents)
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.DeclaredOnly;
+            foreach (var type in hierarchy)
             {
-                var all_fields = t3.GetFields(System.Reflection.BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.DeclaredOnly);
-                foreach (var m in all_fields)
+                foreach (var field in type.GetFields(flags))
                 {
-                    var my_member_info = MyMemberInfo.CreateMember(this, m);
-                    if (my_member_info != null)
-                    {
-                        ret.Add(my_member_info);
-                    }
+                    var memberInfo = MyMemberInfo.CreateMember(this, field, declIndex++);
+                    if (memberInfo != null)
+                        result.Add(memberInfo);
+                }
+
+                foreach (var prop in type.GetProperties(flags))
+                {
+                    var memberInfo = MyMemberInfo.CreateMember(this, prop, declIndex++);
+                    if (memberInfo != null)
+                        result.Add(memberInfo);
+                }
+
+                foreach (var method in type.GetMethods(flags))
+                {
+                    var memberInfo = MyMemberInfo.CreateMember(this, method, declIndex++);
+                    if (memberInfo != null)
+                        result.Add(memberInfo);
                 }
             }
 
-            {
-                var all_prop = type.GetProperties(System.Reflection.BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.DeclaredOnly);
-                foreach (var m in all_prop)
-                {
-                    var my_member_info = MyMemberInfo.CreateMember(this, m);
-                    if (my_member_info != null)
-                    {
-
-                        ret.Add(my_member_info);
-                    }
-                }
-            }
-
-            {
-                var all_methods = type.GetMethods(System.Reflection.BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.DeclaredOnly);
-                foreach (var m in all_methods)
-                {
-                    var my_member_info = MyMemberInfo.CreateMember(this, m);
-                    if (my_member_info != null)
-                    {
-
-                        ret.Add(my_member_info);
-                    }
-                }
-            }
-
-            return ret;
+            return result;
         }
     }
 
     public abstract class MyMemberInfo
     {
         public readonly MyTargetInfo Target;
-        public readonly System.Reflection.MemberInfo MemberInfo;
-        internal MyMemberInfo(MyTargetInfo target, System.Reflection.MemberInfo member_info)
+        public readonly MemberInfo MemberInfo;
+        public readonly float Order;
+        public readonly int DeclarationIndex;
+
+        internal MyMemberInfo(MyTargetInfo target, MemberInfo memberInfo, int declarationIndex)
         {
-            this.Target = target;
-            this.MemberInfo = member_info;
+            Target = target;
+            MemberInfo = memberInfo;
+            DeclarationIndex = declarationIndex;
+            var orderAttr = memberInfo.GetCustomAttribute<PropertyOrderAttribute>();
+            Order = orderAttr != null ? orderAttr.Order : 0f;
         }
 
-        public string Name { get { return MemberInfo.Name; } }
+        public string Name => MemberInfo.Name;
 
-        public static MyMemberInfo CreateMember(MyTargetInfo target_info, System.Reflection.MemberInfo member)
+        public static MyMemberInfo CreateMember(MyTargetInfo targetInfo, MemberInfo member, int declarationIndex = 0)
         {
-            if (member is System.Reflection.FieldInfo field_info)
+            if (member is FieldInfo fieldInfo)
             {
-                string ser_name = field_info.Name;
-                UnityEngine.Serialization.FormerlySerializedAsAttribute attr = field_info.GetCustomAttribute<UnityEngine.Serialization.FormerlySerializedAsAttribute>();
-                if (attr != null)
-                    ser_name = attr.oldName;
-                var ser_p = target_info.SerializedObject.FindProperty(ser_name);
-                if (ser_p != null)
-                    return new MyFieldInfo(target_info, field_info, ser_p);
+                if (fieldInfo.IsDefined(typeof(HideInInspector), true) && !fieldInfo.IsDefined(typeof(ShowInInspectorAttribute), true))
+                    return null;
 
-                var cust_attr = field_info.GetCustomAttribute<BaseAttribute>();
-                if (cust_attr == null)
+                var serializedProp = targetInfo.SerializedObject.FindProperty(fieldInfo.Name);
+                if (serializedProp == null)
+                {
+                    var attr = fieldInfo.GetCustomAttribute<FormerlySerializedAsAttribute>();
+                    if (attr != null)
+                        serializedProp = targetInfo.SerializedObject.FindProperty(attr.oldName);
+                }
+                if (serializedProp != null)
+                    return new MyFieldInfo(targetInfo, fieldInfo, serializedProp, declarationIndex);
+
+                if (!fieldInfo.IsDefined(typeof(ShowInInspectorAttribute), true))
                     return null;
-                return new MyFieldInfo(target_info, field_info, null);
+                return new MyFieldInfo(targetInfo, fieldInfo, null, declarationIndex);
             }
-            else if (member is System.Reflection.PropertyInfo prop_info)
+            else if (member is PropertyInfo propInfo)
             {
-                var cust_attr = prop_info.GetCustomAttribute<BaseAttribute>();
-                if (cust_attr == null)
+                if (propInfo.GetIndexParameters().Length > 0)
                     return null;
-                return new MyPropertyInfo(target_info, prop_info);
+                if (!propInfo.IsDefined(typeof(ShowInInspectorAttribute), true))
+                    return null;
+                return new MyPropertyInfo(targetInfo, propInfo, declarationIndex);
             }
-            else if (member is System.Reflection.MethodInfo method_info)
+            else if (member is MethodInfo methodInfo)
             {
-                var cust_attr = method_info.GetCustomAttribute<BaseAttribute>();
-                if (cust_attr == null)
+                if (!methodInfo.IsDefined(typeof(ButtonAttribute), true)
+                    && !methodInfo.IsDefined(typeof(ButtonGroupAttribute), true)
+                    && !methodInfo.IsDefined(typeof(OnInspectorGUIAttribute), true))
                     return null;
-                return new MyMethodInfo(target_info, method_info);
+                return new MyMethodInfo(targetInfo, methodInfo, declarationIndex);
             }
             return null;
         }
-
     }
 
     public sealed class MyFieldInfo : MyMemberInfo
     {
-        public readonly System.Reflection.FieldInfo FieldInfo;
+        public readonly FieldInfo FieldInfo;
         public readonly SerializedProperty SerializedProperty;
 
-        internal MyFieldInfo(MyTargetInfo target, System.Reflection.FieldInfo field_info, SerializedProperty prop) : base(target, field_info)
+        internal MyFieldInfo(MyTargetInfo target, FieldInfo fieldInfo, SerializedProperty prop, int declarationIndex)
+            : base(target, fieldInfo, declarationIndex)
         {
-            this.FieldInfo = field_info;
-            this.SerializedProperty = prop;
+            FieldInfo = fieldInfo;
+            SerializedProperty = prop;
         }
-
     }
 
     public sealed class MyPropertyInfo : MyMemberInfo
     {
-        public readonly System.Reflection.PropertyInfo PropertyInfo;
+        public readonly PropertyInfo PropertyInfo;
 
-        internal MyPropertyInfo(MyTargetInfo target, System.Reflection.PropertyInfo prop_info) : base(target, prop_info)
+        internal MyPropertyInfo(MyTargetInfo target, PropertyInfo propInfo, int declarationIndex)
+            : base(target, propInfo, declarationIndex)
         {
-            PropertyInfo = prop_info;
+            PropertyInfo = propInfo;
         }
-
-
     }
 
     public sealed class MyMethodInfo : MyMemberInfo
     {
-        public readonly System.Reflection.MethodInfo MethodInfo;
+        public readonly MethodInfo MethodInfo;
 
-        internal MyMethodInfo(MyTargetInfo target, System.Reflection.MethodInfo method_info) : base(target, method_info)
+        internal MyMethodInfo(MyTargetInfo target, MethodInfo methodInfo, int declarationIndex)
+            : base(target, methodInfo, declarationIndex)
         {
-            MethodInfo = method_info;
+            MethodInfo = methodInfo;
         }
     }
 }

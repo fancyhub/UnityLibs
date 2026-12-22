@@ -20,7 +20,7 @@ namespace FH.AssetBundleBuilder.Ed
         public const string CPath = "Assets/fancyhub/AssetBundleBuilderConfig.asset";
 
         [SerializeField]
-        private string _OutputDir = "ProjTemp/Build/Output/{Target}";
+        private string _OutputDir = "ProjTemp/BuildRes/Output/{Target}";
 
 
         public string GetOutputDir(UnityEditor.BuildTarget target)

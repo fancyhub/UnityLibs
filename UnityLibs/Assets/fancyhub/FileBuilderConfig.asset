@@ -15,10 +15,10 @@ MonoBehaviour:
   Name: 
   Enable: 0
   Tags: sound;base
-  RootDir: E:\p4_dev2\KD\Dev\Client\Krad_Wwise\GeneratedSoundBanks\
+  RootDir: ../Wwise/GeneratedSoundBanks/
   KeepReletivePath: 1
   SearchList:
-  - SearchDir: E:\p4_dev2\KD\Dev\Client\Krad_Wwise\GeneratedSoundBanks\Android
+  - SearchDir: ./Wwise/GeneratedSoundBanks/Android
     SearchPattern: '*.*'
     SearchOption: 1
     BuildTargets:
@@ -65,7 +65,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 57c2968c92f25554d86a4a41fdbf0957, type: 3}
   m_Name: FileBuilderConfig
   m_EditorClassIdentifier: 
-  _OutputDir: ProjTemp/Build/CDN/{Target}
+  _OutputDir: ProjTemp/BuildRes/CDN/{Target}
   DefaultExt: .bytes
   GenGZ: 0
   BuildSteps:

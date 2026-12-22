@@ -1,35 +1,48 @@
 # UI View Code Generator
 
-自动生成UI View的代码  
-支持 Variant, 支持 Sub Prefab  
+## 概述
 
-理论上支持任何UI框架  
+从 Prefab 推导 UI 控件和子 View 关系，生成 C# 的引用字段、初始化代码和销毁代码。生成器支持 Variant 继承与 Sub Prefab，并可把多个子 View 映射成类型化字段和列表。它不绑定具体 UI 框架，只要项目提供自己的 `UIBaseView` 等基类即可接入。
 
-UPM:  https://github.com/fancyhub/UnityLibs.git?path=/UnityLibs/Packages/com.fancyhub.unitylibs.uiviewgen
+UPM 地址：`https://github.com/fancyhub/UnityLibs.git?path=/UnityLibs/Packages/com.fancyhub.unitylibs.uiviewgen`
 
-## Config 
-你可以复制该配置, 移动到你自己喜欢的位置, 然后点击 Set Default 按钮  
+## 使用方法
+
+### 配置
+
+你可以复制该配置, 移动到你自己喜欢的位置, 然后点击 Set Default 按钮
+
 ![ScreenShot](./Documentation~/1.png)
 
 
 
-## 生成代码
-右击 Prefab, 选中 Gen UIView Code  
+### 生成代码
+
+右击 Prefab, 选中 Gen UIView Code
+
 ![ScreenShot](./Documentation~/3.png)
 
 
-## 其他按钮
+### 其他按钮
+
 ![ScreenShot](./Documentation~/2.png)
-1. Clear UIView Code: 清除代码  
-2. Gen Class Usage: 生成View代码之间的引用关系  
-3. Regen All UIView Code: 重新生成所有代码  
+
+1. Clear UIView Code: 清除代码
+2. Gen Class Usage: 生成View代码之间的引用关系
+3. Regen All UIView Code: 重新生成所有代码
 
 
 
-## 代码样式
+## 设计思路
+
+生成器先分析 Prefab 层级和命名规则，把控件、Sub Prefab 和列表项归到父节点；再根据配置中的代码模板导出 `res.cs`，把 `_AutoInit`、`_AutoDestroy` 中的成员查找、子 View 创建和释放写进 partial 类。Variant 继承基础 View，并只为新增或覆盖的节点生成成员；类使用关系由 `Gen Class Usage` 汇总，Prefab 变更后可重新生成完整生命周期代码。
+
+## 基类与生成结果
+
 ![ScreenShot](./Documentation~/4.png)
 
-你自己需要实现的基类,名字可以自己取, Sample里面有样例, 可以 照抄  
+你自己需要实现的基类,名字可以自己取, Sample里面有样例, 可以 照抄
+
 ```csharp
 public abstract partial class UIBaseView
 {
@@ -50,7 +63,8 @@ public abstract partial class UIBaseView
 }
 ```
 
-生成出来的代码  
+生成出来的代码
+
 ```csharp
 //UIButtonView.res.cs
 public partial class UIButtonView : FH.UI.UIBaseView
@@ -178,7 +192,7 @@ public partial class UIPanelView : FH.UI.UIBaseView
 
     #endregion
 }
- 
+
 //UIPanelVariantView.res.cs
 public partial class UIPanelVariantView : UIPanelView
 {

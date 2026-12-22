@@ -18,7 +18,7 @@ namespace FH.VFSManagement.Builder
     [Serializable]
     public sealed class BuilderConfig : ScriptableObject
     {
-        public string OutputDir = "ProjTemp/Build/Output/{Target}";
+        public string OutputDir = "ProjTemp/BuildRes/Output/{Target}";
 
         public enum EFormat
         {

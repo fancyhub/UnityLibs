@@ -1,22 +1,19 @@
 /*************************************************************************************
  * Author  : cunyu.fan
- * Time    : 2024/1/24
- * Title   : 
- * Desc    : 
+ * Title   : Omi Editor GUI GroupNode
+ * Desc    : Renders GroupNode hierarchy (Box, Foldout, Tab, Title, Toggle, Dir)
 *************************************************************************************/
 
 using System;
-
-using UnityEngine;
-using UnityEditor;
 using System.Collections.Generic;
-using System.Reflection;
+using UnityEditor;
+using UnityEngine;
 
 namespace FH.Omi.Editor
 {
     public static partial class OmiEditorGUI
     {
-        public static void DrawGroup(GroupNode node)
+        public static void DrawGroup(GroupNode node, MyTargetInfo targetInfo = null)
         {
             if (node == null)
                 return;
@@ -25,37 +22,114 @@ namespace FH.Omi.Editor
             if (attr == null)
             {
                 _DrawMemberList(node.Members);
-                _DrawNodeList(node.Children);
+                _DrawNodeList(node.Children, targetInfo);
                 return;
             }
 
-            switch (attr.Style)
+            if (targetInfo != null && targetInfo.Target != null)
             {
-                case EGroupStyle.Box:
-                    {
-                        using var box_handler = new GroupBoxHandler(node);
-                        using var dir_handler = new GroupDirHandler(node);
-                        _DrawGroupInnerContent(node);
-                    }
-                    break;
+                if (attr is ShowIfGroupAttribute showIfGroup)
+                {
+                    if (!OmiMemberResolver.EvaluateCondition(targetInfo.Target, showIfGroup.Condition, showIfGroup.HasValue, showIfGroup.Value))
+                        return;
+                }
+                else if (attr is HideIfGroupAttribute hideIfGroup)
+                {
+                    if (OmiMemberResolver.EvaluateCondition(targetInfo.Target, hideIfGroup.Condition, hideIfGroup.HasValue, hideIfGroup.Value))
+                        return;
+                }
+            }
 
-                case EGroupStyle.Folder:
-                    {
+            float prevLabelWidth = EditorGUIUtility.labelWidth;
+            if (attr.LabelWidth > 0f)
+                EditorGUIUtility.labelWidth = attr.LabelWidth;
 
-                    }
-                    break;
+            try
+            {
+                switch (attr.Style)
+                {
+                    case EGroupStyle.Box:
+                        {
+                            using var boxHandler = new GroupBoxHandler(node);
+                            using var dirHandler = new GroupDirHandler(node);
+                            _DrawGroupInnerContent(node, targetInfo);
+                        }
+                        break;
 
-                case EGroupStyle.None:
-                    {
-                        using var dir_handler = new GroupDirHandler(node);
-                        _DrawGroupInnerContent(node);
-                    }
-                    break;
+                    case EGroupStyle.Folder:
+                        {
+                            string key = "foldout_expanded";
+                            bool expanded = node.GetUserData<object>(key) is bool b ? b : attr.DefaultExpanded;
+                            using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+                            {
+                                bool nextExpanded = EditorGUILayout.Foldout(expanded, node.Name, true, EditorStyles.foldoutHeader);
+                                if (nextExpanded != expanded)
+                                    node.SetUserData<object>(key, nextExpanded);
+                                if (nextExpanded)
+                                {
+                                    EditorGUI.indentLevel++;
+                                    using var dirHandler = new GroupDirHandler(node);
+                                    _DrawGroupInnerContent(node, targetInfo);
+                                    EditorGUI.indentLevel--;
+                                }
+                            }
+                        }
+                        break;
+
+                    case EGroupStyle.Title:
+                        {
+                            DrawTitleHeader(node.Name, attr.Subtitle, true, true);
+                            using var dirHandler = new GroupDirHandler(node);
+                            _DrawGroupInnerContent(node, targetInfo);
+                        }
+                        break;
+
+                    case EGroupStyle.Toggle:
+                        {
+                            bool toggleValue = true;
+                            if (targetInfo != null && !string.IsNullOrEmpty(attr.ToggleMemberName))
+                            {
+                                if (OmiMemberResolver.TryGetMemberValue(targetInfo.Target, attr.ToggleMemberName, out object val) && val is bool bv)
+                                    toggleValue = bv;
+                            }
+
+                            using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+                            {
+                                bool nextToggle = EditorGUILayout.ToggleLeft(node.Name, toggleValue, EditorStyles.boldLabel);
+                                if (nextToggle != toggleValue && targetInfo != null && !string.IsNullOrEmpty(attr.ToggleMemberName))
+                                {
+                                    Undo.RecordObject(targetInfo.Target, $"Toggle {attr.ToggleMemberName}");
+                                    OmiMemberResolver.TrySetMemberValue(targetInfo.Target, attr.ToggleMemberName, nextToggle);
+                                    EditorUtility.SetDirty(targetInfo.Target);
+                                    targetInfo.SerializedObject.Update();
+                                    toggleValue = nextToggle;
+                                }
+
+                                using (new EditorGUI.DisabledScope(!toggleValue))
+                                {
+                                    using var dirHandler = new GroupDirHandler(node);
+                                    _DrawGroupInnerContent(node, targetInfo);
+                                }
+                            }
+                        }
+                        break;
+
+                    case EGroupStyle.None:
+                        {
+                            using var dirHandler = new GroupDirHandler(node);
+                            _DrawGroupInnerContent(node, targetInfo);
+                        }
+                        break;
+                }
+            }
+            finally
+            {
+                if (attr.LabelWidth > 0f)
+                    EditorGUIUtility.labelWidth = prevLabelWidth;
             }
         }
 
-
-        private static void _DrawGroupInnerContent(GroupNode node)
+        private static void _DrawGroupInnerContent(GroupNode node, MyTargetInfo targetInfo)
         {
             if (node == null)
                 return;
@@ -64,32 +138,36 @@ namespace FH.Omi.Editor
             if (attr == null || !attr.TabChild)
             {
                 _DrawMemberList(node.Members);
-                _DrawNodeList(node.Children);
+                _DrawNodeList(node.Children, targetInfo);
                 return;
             }
             var tabs = node.Tabs;
             if (tabs == null || tabs.Length == 0)
             {
                 _DrawMemberList(node.Members);
-                _DrawNodeList(node.Children);
+                _DrawNodeList(node.Children, targetInfo);
                 return;
             }
 
             _DrawMemberList(node.Members);
-            int tab_index = node.GetUserData<int>("tab_index");
-            int new_index = GUILayout.Toolbar(tab_index, node.Tabs);
-            if (new_index != tab_index)
-                node.SetUserData("tab_index", new_index);
-            DrawGroup(node.Children[new_index]);
+            int tabIndex = Mathf.Clamp(node.GetUserData<int>("tab_index"), 0, tabs.Length - 1);
+            int newIndex = GUILayout.Toolbar(tabIndex, tabs);
+            if (newIndex != tabIndex)
+                node.SetUserData("tab_index", newIndex);
+
+            using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+            {
+                DrawGroup(node.Children[newIndex], targetInfo);
+            }
         }
 
-        private static void _DrawNodeList(List<GroupNode> node_list)
+        private static void _DrawNodeList(List<GroupNode> nodeList, MyTargetInfo targetInfo)
         {
-            if (node_list == null)
+            if (nodeList == null)
                 return;
 
-            foreach (var child in node_list)
-                DrawGroup(child);
+            foreach (var child in nodeList)
+                DrawGroup(child, targetInfo);
         }
 
         public struct GroupBoxHandler : IGUIHandler
@@ -101,7 +179,12 @@ namespace FH.Omi.Editor
                 if (node == null)
                     return;
                 _Attr = node.GroupAttr;
-                GUILayout.BeginVertical(node.Name, "window");
+                EditorGUILayout.BeginVertical(EditorStyles.helpBox);
+                if (_Attr.ShowLabel && !string.IsNullOrEmpty(node.Name))
+                {
+                    EditorGUILayout.LabelField(node.Name, EditorStyles.boldLabel);
+                    DrawHorizontalLine();
+                }
             }
 
             public void Dispose()
@@ -109,8 +192,8 @@ namespace FH.Omi.Editor
                 if (_Attr == null)
                     return;
                 _Attr = null;
-                UnityEditor.EditorGUILayout.EndVertical();
-                UnityEditor.EditorGUILayout.Space();
+                EditorGUILayout.EndVertical();
+                EditorGUILayout.Space(2f);
             }
         }
 
@@ -119,18 +202,18 @@ namespace FH.Omi.Editor
             private GroupAttribute _Attr;
             public GroupDirHandler(GroupNode node)
             {
-                this._Attr = null;
+                _Attr = null;
                 if (node == null)
                     return;
-                this._Attr = node.GroupAttr;
+                _Attr = node.GroupAttr;
 
                 switch (_Attr.Dir)
                 {
                     case EGroupDir.Horizontal:
-                        UnityEditor.EditorGUILayout.BeginHorizontal();
+                        EditorGUILayout.BeginHorizontal();
                         break;
                     case EGroupDir.Vertical:
-                        UnityEditor.EditorGUILayout.BeginVertical();
+                        EditorGUILayout.BeginVertical();
                         break;
                 }
             }
@@ -145,10 +228,10 @@ namespace FH.Omi.Editor
                 switch (dir)
                 {
                     case EGroupDir.Horizontal:
-                        UnityEditor.EditorGUILayout.EndHorizontal();
+                        EditorGUILayout.EndHorizontal();
                         break;
                     case EGroupDir.Vertical:
-                        UnityEditor.EditorGUILayout.EndVertical();
+                        EditorGUILayout.EndVertical();
                         break;
                 }
             }

@@ -20,7 +20,7 @@ namespace FH.FileManagement.Ed
         public const string CPath = "Assets/fancyhub/FileBuilderConfig.asset";
 
         [SerializeField]
-        private string _OutputDir = "ProjTemp/Build/CDN/{Target}";
+        private string _OutputDir = "ProjTemp/BuildRes/CDN/{Target}";
         public string DefaultExt = ".bytes";
         public bool GenGZ = false;
 

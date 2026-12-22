@@ -24,7 +24,7 @@ namespace FH
                     return _PersistentDir;
 
                 if (Application.isEditor || Application.platform == RuntimePlatform.WindowsPlayer)
-                    _PersistentDir = System.IO.Path.Combine("ProjTemp/Persistent", Application.platform.Ext2DirName());
+                    _PersistentDir = System.IO.Path.Combine("UserData/Persistent", Application.platform.Ext2DirName());
                 else
                     _PersistentDir = Application.persistentDataPath;
 

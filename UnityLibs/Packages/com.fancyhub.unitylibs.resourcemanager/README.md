@@ -1,114 +1,27 @@
 # Resource Manager
 
 ## 概述
-不涉及
-1. AssetBundle的加载
-2. 打包
-3. 资源更新
 
-是一个资源管理类, 包括如下几个部分
-1. 资源的加载
-2. 实例的对象的管理
-3. 预实例化
-4. 空GameObject的实例化对象管理
-5. ResInstHolder
+统一管理普通资源、GameObject 实例、游戏对象池与预实例化。它通过外部加载器取得 Unity 资源或 Bundle，自身不决定资源来自 Resources、AssetDatabase 还是 AssetBundle。依赖日志、内存池、集合、消息队列和 Unity 工具包。
 
-注意:
-1. 可以使用 Addressable , 或者其他的Asset打包相关的部分, 需要自己实现 IAssetLoader接口  
-2. 不支持一个 Texture 多个Sprite的资源, 只能加载第一个sprite, 如果确实需要多个Sprite, 自己写一个ScriptableObject 持有多个引用
-3. 理论上支持 异步Atlas加载, 但是内存释放的时机不确定, 所以会出现不可控的问题, 最好是Atlas 勾选include in build
-4. 最好是使用ResInstHolder,可以查看最外层代码 FH.UI.UIBaseView.CreateView, 比如 一个角色用一个 ResInstHolder, 一个UI页面用一个ResInstHolder, 该页面的相关的资源加载都通过该ResInstHolder, UI关闭之后, 直接 ResInstHolder.Destroy()
-5. 回收 GameObjectInst的时候, 如果一个组件实现了FH.IDynamicComponent, 会被调用 OnDynamicRelease 方法
+## 使用方法
 
-## 入口类 FH.ResMgr
+实现 `IResMgr.IExternalLoader`，分别提供同步/异步 `IExternalAssetRef`、Atlas 路径解析和 `GetAssetStatus`。启动时调用 `ResMgr.InitMgr(config, loader)`，每帧执行 `ResMgr.Update()`，退出时 `Destroy()`。
 
-```cs
-public static class ResMgr
-{
-	public static bool InitMgr(IAssetLoader asset_loader, ResMgrConfig conf);	
-	public static void Update();
-	public static void Destroy();
-	
-	public static EAssetStatus GetAssetStatus(string path);
-	
-	public static IResInstHolder CreateHolder(bool sync_load_enable);
-	 
- 
-	#region Res
-	public static ResRef LoadSprite(string path, bool aync_load_enable = true);
-	public static ResRef Load(string path, bool aync_load_enable = true);
-	public static EResError AsyncLoad(string path, bool sprite, int priority, ResEvent cb, out int job_id);
-	public static void ResSnapshot(ref List<ResSnapShotItem> out_snapshot);	
-	#endregion
-
-	#region GameObject Inst
-	public static ResRef Create(string path, System.Object user, bool aync_load_enable);
-	public static ResRef TryCreate(string path, System.Object user);
-	public static EResError AsyncCreate(string path, int priority, ResEvent cb, out int job_id);
-	#endregion
-
-	#region 预实例化
-	public static EResError ReqPreInst(string path, int count, out int req_id);
-	public static EResError CancelPreInst(int req_id);
-	#endregion;
-
-	#region Empty
-	public static ResRef CreateEmpty(System.Object user);
-	#endregion
-
-	public static void CancelJob(int job_id);	
-}
+```csharp
+ResRef sprite = ResMgr.Load("UI/Icon/hero", EAssetPathType.Default);
+// 使用结束后归还引用
+sprite.Destroy();
 ```
 
+普通资源使用 `Load` 或 `AsyncLoad`；GameObject 使用 `Create`/`AsyncCreate` 返回 `ResRef`，可传业务 `user` 并在回收时由实现 `IDynamicComponent` 的组件收到 `OnDynamicRelease`。`ReqPreInst` 预先创建并保留指定份数，`CreateHolder` 创建 `IResHolder` 集中持有页面或角色所需资源，最后一次性销毁 Holder。`Snapshot` 用于查看资源和实例状态。
 
+## 设计思路
 
-## 初始化, Update,Destroy
-### 初始化
-```cs
-//FH.ResMgr.InitMgr(new FH.Res.SampleAssetLoader.AssetLoader_Resource(), new FH.ResMgrConfig());
-FH.ResMgr.InitMgr(new FH.Res.SampleAssetLoader.AssetLoader_AssetDatabase(), new FH.ResMgrConfig());
-```
-需要实现的接口
+加载器负责“如何得到 Unity 对象”，管理器负责去重、引用、优先级队列、回收和实例池。异步工作分为资源加载、对象创建和 Atlas 任务，通过优先级和每帧处理上限控制主线程峰值。`ResRef` 记录使用者与版本，释放一份引用时不直接销毁仍被其他对象共享的资源。
 
-```cs
-public enum EAssetStatus
-{
-    Exist,
-    NotExist,
-    NotDownloaded,
-}
+一个界面或角色使用独立 `ResHolder`，可以把逻辑归属集中到页面生命周期，减少散落的 `Destroy`。共享对象池中的 GameObject 在被复用时重置，释放时调用 `IDynamicComponent.OnDynamicRelease`；不要绕过 Holder 修改管理器拥有的活跃实例集合。
 
-public interface IAssetRef : ICPtr
-{
-    bool IsDone { get; }
-    UnityEngine.Object Asset { get; }
-}
+## 约束
 
-public interface IAssetLoader : ICPtr
-{
-    IAssetRef Load(string path, bool sprite);
-    IAssetRef LoadAsync(string path, bool sprite);
-
-    string AtlasTag2Path(string atlasName);
-    EAssetStatus GetAssetStatus(string path);
-}
-```
-
-### Update
-
-```cs
-FH.ResMgr.Update();
-```
-
-### Destroy
-
-```cs
-FH.ResMgr.Destroy();
-```
-
-
-## 资源引用
-Res, GameObjectInst, EmptyGameObjectInst 这3种资产 都需要引用  
-GameObjectInst 和 EmptyGameObjectInst 的同步方法, 必须一开始就给使用者  
-Res 和 其他异步方法都是等到 调用者获得 该ResRef之后才添加使用者的  
-
+一个 Texture 内含多个 Sprite 时，外部加载器应显式封装子资源，默认按路径只取得一个资源。Atlas 的异步创建与释放时机需由项目保证，GameObject 预实例化数量也应按实际内存预算设置。包本身不负责下载和版本更新。

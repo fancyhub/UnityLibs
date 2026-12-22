@@ -1,10 +1,14 @@
 # FancyHub Batch UI
 
-设计背景、Layer 不变量与重建流程见 [设计说明](DESIGN.md)。HUD 示例源码位于包内的 `Sample/Runtime`，由独立程序集编译。
+## 概述
 
 `BatchImage`、`BatchImageText`、`BatchImageNumber` 和 `BatchText` 继承 `BatchGraphic`。一个 `BatchCanvas` 将已注册的 Graphic 分配到多个 Layer。每层拥有独立的 Mesh 和隐藏的 `CanvasRenderer` 子节点。渲染节点在编辑模式和运行时创建，不保存到场景或 Prefab。
 
-## 代码分层
+HUD 示例源码位于包内的 `Sample/Runtime`，由独立程序集编译；设计背景、Layer 不变量与重建流程见 [设计说明](DESIGN.md)。
+
+## 设计思路
+
+### 代码分层
 
 | 职责 | 主要入口 | 修改位置 |
 | --- | --- | --- |
@@ -18,7 +22,7 @@
 
 Unity 回调通过 `partial` 保留在原组件类型上，脚本 GUID 和序列化字段保持兼容。`Runtime/EditorSupport` 和组件位于同一程序集，便于实现这些回调，整个目录的代码由 `UNITY_EDITOR` 控制。Player 不包含预览观察器、校验回调和域重载处理。自定义 Inspector 继续放在独立的 Editor 程序集。
 
-## 使用方式
+## 使用方法
 
 1. 在启用的 Unity Canvas 节点或子节点上添加 `BatchCanvas`。组件本身不需要 `CanvasRenderer`；渲染节点的 RectTransform 全 Stretch，随 BatchCanvas 尺寸变化。
 2. 在 `BatchCanvas` 的 `Layers` 列表中按绘制顺序添加 Layer，直接在 Prefab 上配置即可。`Name` 用于标识；`Type` 可选 Atlas 或 Font。Atlas 类型必须配置 Unity `SpriteAtlas`，Font 类型必须配置 Unity `Font`；切换类型时会保留另一种配置，但不会参与匹配。`Material` 可选：Graphic 未指定材质时使用 Layer 材质，双方都未指定时使用 Graphic 的默认材质；Graphic 指定材质时必须与 Layer 配置相同。同层实际材质和贴图仍需一致。

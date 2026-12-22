@@ -12,6 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9f5a68e946ce23b4aa5fafb86f137a44, type: 3}
   m_Name: VfsBuilderConfig
   m_EditorClassIdentifier: 
+  OutputDir: ProjTemp/BuildRes/Output/{Target}
   Items:
   - Name: client_config
     Format: 0

@@ -169,7 +169,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4e144c75478c5b24197b999353964f8b, type: 3}
   m_Name: AssetBundleBuilderConfig
   m_EditorClassIdentifier: 
-  _OutputDir: ProjTemp/Build/Output/{Target}
+  _OutputDir: ProjTemp/BuildRes/Output/{Target}
   AssetCollector:
   - {fileID: 2025067351490501056}
   - {fileID: 8874996120352380956}

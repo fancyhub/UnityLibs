@@ -14,10 +14,10 @@ namespace FH.AssetBundleBuilder.Ed
     /// <summary>
     /// 预处理, 打印log
     /// </summary>
-    public class PreBuild_Graph : BuilderPreBuild
+    public class PreBuild_GraphInput : BuilderPreBuild
     {
         public EBuildPipelineMask Pipeline = EBuildPipelineMask.Simulate;
-        public string GraphPath = "ProjTemp/Build/Output/{Target}/graph.json";
+        public string GraphPath = "ProjTemp/BuildRes/Output/{Target}/graph.json";
         public override void OnPreBuild(ABBuildContext context)
         {
             if (!context.IsSuit(Pipeline))
