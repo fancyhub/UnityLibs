@@ -10,7 +10,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
-namespace FH.BatchUI.SampleNormal
+namespace FH.BatchUI.Sample.Normal
 {
     [RequireComponent(typeof(RectTransform))]
     public sealed class NormalHudDemo : MonoBehaviour
@@ -145,47 +145,6 @@ namespace FH.BatchUI.SampleNormal
 
             return new Vector2(x, y);
         }
-    }
-
-    internal class SmallPool
-    {
-        private GameObject _Prefab;
-        private RectTransform _InactiveDummy;
-        private RectTransform _ActiveDummy;
-        private Queue<GameObject> _FreeList = new Queue<GameObject>();
-        public SmallPool(GameObject prefab, RectTransform activeDummy, RectTransform inactiveDummy)
-        {
-            this._Prefab = prefab;
-            this._ActiveDummy = activeDummy;
-            this._InactiveDummy = inactiveDummy;
-        }
-
-        public GameObject Create()
-        {
-            if (_FreeList.Count > 0)
-            {
-                var ret = _FreeList.Dequeue();
-                ret.transform.SetParent(_ActiveDummy.transform, false);
-                return ret;
-            }
-            else
-            {
-                GameObject ret = GameObject.Instantiate(_Prefab);
-                ret.transform.SetParent(_ActiveDummy, false);
-                return ret;
-            }
-        }
-
-        public T Create<T>() where T : MonoBehaviour
-        {
-            var ret = Create();
-            return ret.GetComponent<T>();
-        }
-
-        public void Free(GameObject obj)
-        {
-            obj.transform.SetParent(_InactiveDummy, false);
-            _FreeList.Enqueue(obj);
-        }
-    }
+    }   
+    
 }

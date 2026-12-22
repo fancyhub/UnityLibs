@@ -9,7 +9,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 
 
-namespace FH.BatchUI.SampleBatch
+namespace FH.BatchUI.Sample.Batch
 {
     [Serializable]
     public struct JoyStickInput

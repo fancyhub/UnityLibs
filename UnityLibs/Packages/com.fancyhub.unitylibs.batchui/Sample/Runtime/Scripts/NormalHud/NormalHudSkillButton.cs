@@ -9,7 +9,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
-namespace FH.BatchUI.SampleNormal
+namespace FH.BatchUI.Sample.Normal
 {
     /// <summary>
     /// A visual and pointer-input sample for the primary attack button. Game code decides

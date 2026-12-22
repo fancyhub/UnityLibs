@@ -9,7 +9,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
-namespace FH.BatchUI.SampleBatch
+namespace FH.BatchUI.Sample.Batch
 {
     [RequireComponent(typeof(RectTransform))]
     public sealed class BatchHudDamage : MonoBehaviour

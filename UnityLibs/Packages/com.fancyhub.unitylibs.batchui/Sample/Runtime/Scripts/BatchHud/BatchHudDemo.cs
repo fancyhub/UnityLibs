@@ -10,7 +10,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
-namespace FH.BatchUI.SampleBatch
+namespace FH.BatchUI.Sample.Batch
 {
     [RequireComponent(typeof(RectTransform))]
     public sealed class BatchHudDemo : MonoBehaviour
@@ -78,7 +78,7 @@ namespace FH.BatchUI.SampleBatch
                 _FreePoolDamage = new SmallPool(DamagePrefab.gameObject, DamgeRoot, InactiveDummy);
 
             BatchHudDamage target = _FreePoolDamage.Create<BatchHudDamage>();
-            target.Pool = _FreePoolDamage;            
+            target.Pool = _FreePoolDamage;
 
             var value = UnityEngine.Random.Range(1, 20);
             target.SetData(new BatchHudDamage.Data()
@@ -146,7 +146,10 @@ namespace FH.BatchUI.SampleBatch
             return new Vector2(x, y);
         }
     }
+}
 
+namespace FH.BatchUI.Sample
+{
     internal class SmallPool
     {
         private GameObject _Prefab;
