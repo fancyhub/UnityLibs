@@ -118,7 +118,7 @@ namespace FH.BatchUI
             finally { m_Updating = false; }
         }
 
-        public void Rebuild(CanvasUpdate phase)
+        void ICanvasElement.Rebuild(CanvasUpdate phase)
         {
             if (phase != CanvasUpdate.LatePreRender || !isActiveAndEnabled ||
                 m_Canvas == null || _LayerMgr == null || m_Updating) return;
@@ -129,9 +129,10 @@ namespace FH.BatchUI
             }
             finally { m_Updating = false; }
         }
-
-        public void LayoutComplete() { }
-        public void GraphicUpdateComplete() { }
+        Transform ICanvasElement.transform => base.transform;
+        void ICanvasElement.LayoutComplete() { }
+        void ICanvasElement.GraphicUpdateComplete() { }
+        bool ICanvasElement.IsDestroyed() { return base.IsDestroyed(); }
 
         protected override void OnTransformParentChanged()
         {
@@ -311,7 +312,7 @@ namespace FH.BatchUI
         private static RectTransform CreateStretchChild(string name, RectTransform parent)
         {
             var gameObject = new GameObject(name, typeof(RectTransform));
-            gameObject.hideFlags = HideFlags.DontSave |HideFlags.HideInHierarchy;
+            gameObject.hideFlags = HideFlags.DontSave | HideFlags.HideInHierarchy;
             //gameObject.hideFlags = HideFlags.DontSave ;
             var rect = (RectTransform)gameObject.transform;
             rect.SetParent(parent, false);

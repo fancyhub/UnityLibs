@@ -16,7 +16,7 @@ Unity Canvas
       └─ 每个节点：RectTransform + CanvasRenderer + 一个 Mesh
 ```
 
-`BatchCanvas` 可与 Unity `Canvas` 放在同一节点，也可位于它的子树。图片 Prefab 可以不带 `Canvas`，但实例化后必须位于启用的 `BatchCanvas` 和 Unity `Canvas` 下。`BatchGraphic` 本身没有 `CanvasRenderer`；`BatchCanvas` 本身也不需要它。渲染节点不保存到场景或 Prefab；其根节点创建时放在 BatchCanvas 的第一个子节点，后续不自动调整。
+`BatchCanvas` 可与 Unity `Canvas` 放在同一节点，也可位于它的子树；一个 BatchCanvas 的子树内不支持再嵌套另一个 BatchCanvas。图片 Prefab 可以不带 `Canvas`，但实例化后必须位于启用的 `BatchCanvas` 和 Unity `Canvas` 下。`BatchGraphic` 本身没有 `CanvasRenderer`；`BatchCanvas` 本身也不需要它。渲染节点不保存到场景或 Prefab；其根节点创建时放在 BatchCanvas 的第一个子节点，后续不自动调整。
 
 ## Layer 是渲染输出单位
 

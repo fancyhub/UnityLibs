@@ -313,7 +313,6 @@ namespace FH.BatchUI
                 // Layers whose order changed after Prepare are rebuilt next time.
                 foreach (BatchRendererLayer layer in m_Layers)
                 {
-                    if (_Destroyed) break;
                     layer.BuildMesh();
                 }
             }
@@ -435,12 +434,13 @@ namespace FH.BatchUI
 
         private void PrepareGraphics(in CanvasState state)
         {
+            if (_Destroyed) return;
 #if ENABLE_PROFILER
             using var sample = PrepareGraphicsMarker.Auto();
 #endif
             foreach (BatchGraphic graphic in m_GraphicScratch)
             {
-                if (_Destroyed || graphic == null || !graphic.isActiveAndEnabled ||
+                if (graphic == null || !graphic.isActiveAndEnabled ||
                     !m_GraphicDict.TryGetValue(graphic.GetInstanceID(), out var entry)) continue;
                 if (entry.layer >= 0 && graphic is BatchText text)
                 {
@@ -454,7 +454,6 @@ namespace FH.BatchUI
 
             foreach (BatchRendererLayer layer in m_Layers)
             {
-                if (_Destroyed) break;
                 layer.RefreshFont();
             }
         }

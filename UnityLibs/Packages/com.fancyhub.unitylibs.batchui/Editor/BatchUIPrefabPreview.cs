@@ -44,6 +44,7 @@ namespace FH.BatchUI.Editor
             if (stage.mode != PrefabStage.Mode.InIsolation) return;
             GameObject root = stage.prefabContentsRoot;
             if (root == null || !(root.transform is RectTransform) ||
+                root.GetComponentInChildren<BatchCanvas>(true) != null ||
                 root.GetComponentInChildren<BatchGraphic>(true) == null ||
                 root.GetComponentInParent<BatchUIPreviewRootMarker>() != null)
                 return;
