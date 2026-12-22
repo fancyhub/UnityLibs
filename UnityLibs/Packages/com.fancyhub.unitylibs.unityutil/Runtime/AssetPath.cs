@@ -108,7 +108,7 @@ namespace FH
     }
 
 
-#if ODIN_INSPECTOR
+#if UNITY_EDITOR && ODIN_INSPECTOR
     public class OdinAssetPathDrawer<T> : Sirenix.OdinInspector.Editor.OdinValueDrawer<AssetPath<T>> where T : UnityEngine.Object
     {
         protected override void DrawPropertyLayout(GUIContent label)

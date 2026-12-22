@@ -6,7 +6,7 @@
 
 ## 使用方法
 
-在字段、属性或方法上添加特性，继承 `Editor` 的 Inspector 可用 `MyInspector`，或由项目已有 Inspector 调用 `OmiEditorGUI` 绘制目标对象：
+在字段、属性或方法上添加特性，继承 `Editor` 的 Inspector 可用 `OmiInspector`，或由项目已有 Inspector 调用 `OmiEditorGUI` 绘制目标对象：
 
 ```csharp
 using FH.Omi;
@@ -40,7 +40,7 @@ public sealed class DemoBehaviour : MonoBehaviour
 
 ## 设计思路
 
-`MyInspector` 把 Unity `SerializedObject`/`SerializedProperty` 与反射成员整理为 `MyMemberInfo`，再交给 `OmiEditorGUI`。属性和方法只有在需要显示时进入绘制列表；分组特性先生成 `GroupNode` 树，布局器按路径合并同一分组的成员，因此可组合 Box、Foldout、Tab、横排和竖排，而不必为每种组合写单独 Drawer。
+`OmiInspector` 把 Unity `SerializedObject`/`SerializedProperty` 与反射成员整理为 `OmiMemberInfo`，再交给 `OmiEditorGUI`。属性和方法只有在需要显示时进入绘制列表；分组特性先生成 `OmiGroupNode` 树，布局器按路径合并同一分组的成员，因此可组合 Box、Foldout、Tab、横排和竖排，而不必为每种组合写单独 Drawer。
 
 条件与回调使用 `OmiMemberResolver` 按成员名读取值、调用方法或进行简单比较，避免把表达式编译器嵌入编辑器包。默认序列化和 Undo 仍由 Unity 属性系统负责；OMI 只决定何时隐藏、禁用或触发方法，不接管数据生命周期。编辑模式专属绘制与运行时特性分包，Player 构建只保留轻量 Attribute 类型。
 

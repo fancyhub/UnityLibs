@@ -6,7 +6,6 @@
 
 using System;
 using System.Diagnostics;
-using UnityEngine;
 
 namespace FH.Omi
 {
@@ -205,22 +204,47 @@ namespace FH.Omi
     public sealed class GUIColorAttribute : BaseAttribute
     {
 #if UNITY_EDITOR
-        public readonly Color Color;
+        public readonly float R;
+        public readonly float G;
+        public readonly float B;
+        public readonly float A;
         public readonly string GetColor;
 #endif
 
         public GUIColorAttribute(float r, float g, float b, float a = 1f)
         {
 #if UNITY_EDITOR
-            Color = new Color(r, g, b, a);
+            R = r;
+            G = g;
+            B = b;
+            A = a;
 #endif
         }
 
+        /// <summary>
+        /// Hex color in 0xRRGGBBAA format, e.g. 0x66E699FF.
+        /// </summary>
+        public GUIColorAttribute(uint rgba)
+        {
+#if UNITY_EDITOR
+            R = ((rgba >> 24) & 0xFF) / 255f;
+            G = ((rgba >> 16) & 0xFF) / 255f;
+            B = ((rgba >> 8) & 0xFF) / 255f;
+            A = (rgba & 0xFF) / 255f;
+#endif
+        }
+
+        /// <summary>
+        /// Member name returning Color, or hex string starting with '#' (#RRGGBB / #RRGGBBAA).
+        /// </summary>
         public GUIColorAttribute(string getColor)
         {
 #if UNITY_EDITOR
             GetColor = getColor;
-            Color = Color.white;
+            R = 1f;
+            G = 1f;
+            B = 1f;
+            A = 1f;
 #endif
         }
     }

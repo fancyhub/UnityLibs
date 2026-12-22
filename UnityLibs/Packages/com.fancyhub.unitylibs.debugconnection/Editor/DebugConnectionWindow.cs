@@ -4,12 +4,13 @@
  * Title   : 
  * Desc    : 
 *************************************************************************************/
+
+
+
 using System;
 using UnityEditor;
 using UnityEngine;
-#if UNITY_EDITOR && ODIN_INSPECTOR
-#define USE_ODIN
-#endif
+
 
 
 namespace FH
@@ -120,7 +121,7 @@ namespace FH
         }
     }
 
-#if USE_ODIN
+#if UNITY_EDITOR && ODIN_INSPECTOR
     public class DebugConnectionButtonDrawer : Sirenix.OdinInspector.Editor.OdinValueDrawer<DebugConnectionButton>
     {
         protected override void DrawPropertyLayout(GUIContent label)

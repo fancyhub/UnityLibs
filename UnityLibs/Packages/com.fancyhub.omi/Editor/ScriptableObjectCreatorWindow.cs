@@ -36,7 +36,7 @@ namespace FH.Omi.Editor
         private TypeEntry _CurrentEntry;
         private ScriptableObject _PreviewInstance;
         private SerializedObject _PreviewSerializedObject;
-        private MyTargetInfo _PreviewTargetInfo;
+        private OmiTargetInfo _PreviewTargetInfo;
 
         private string _TargetFolder = "Assets";
         private string _AssetName = string.Empty;
@@ -177,7 +177,7 @@ namespace FH.Omi.Editor
                 {
                     _PreviewInstance.hideFlags = HideFlags.HideAndDontSave;
                     _PreviewSerializedObject = new SerializedObject(_PreviewInstance);
-                    _PreviewTargetInfo = new MyTargetInfo(_PreviewInstance, _PreviewSerializedObject);
+                    _PreviewTargetInfo = new OmiTargetInfo(_PreviewInstance, _PreviewSerializedObject);
                 }
             }
             catch (Exception ex)
@@ -312,7 +312,7 @@ namespace FH.Omi.Editor
                         EditorGUILayout.LabelField("Initial Values Preview", EditorStyles.boldLabel);
                         EditorGUILayout.Space(2f);
                         _PreviewSerializedObject.Update();
-                        OmiEditorGUI.DrawGroup(_PreviewTargetInfo.Group, _PreviewTargetInfo);
+                        OmiEditorGUI.DrawGroup(_PreviewTargetInfo.RootGroup, _PreviewTargetInfo);
                         _PreviewSerializedObject.ApplyModifiedProperties();
                     }
                 }

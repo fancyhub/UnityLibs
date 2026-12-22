@@ -279,7 +279,7 @@ namespace FH.Omi.Editor
 
         private static void _DrawColorPalette(SerializedProperty prop, GUIContent label, ColorPaletteAttribute attr)
         {
-            prop.colorValue = EditorGUILayout.ColorField(label, prop.colorValue, true, attr.ShowAlpha, false);
+            prop.colorValue = EditorGUILayout.ColorField(label, prop.colorValue, true, attr.ShowAlpha, attr.HDR);
             Rect rowRect = EditorGUILayout.GetControlRect(false, 18f);
             rowRect = EditorGUI.IndentedRect(rowRect);
             float swatchW = Mathf.Max(14f, rowRect.width / _DefaultPaletteColors.Length);
@@ -408,6 +408,9 @@ namespace FH.Omi.Editor
         private static void _DrawTableList(SerializedProperty prop, FieldInfo field, GUIContent label, TableListAttribute attr)
         {
             string key = $"{prop.serializedObject.targetObject.GetInstanceID()}_{prop.propertyPath}_table";
+            if (!_ListExpandCache.TryGetValue(key, out bool expanded))
+                expanded = attr.Expanded;
+
             Type elemType = _GetCollectionElementType(field.FieldType);
             var columns = _CollectTableColumns(elemType);
 
@@ -415,11 +418,19 @@ namespace FH.Omi.Editor
             {
                 using (new EditorGUILayout.HorizontalScope())
                 {
-                    EditorGUILayout.LabelField($"{label.text} ({prop.arraySize})", EditorStyles.boldLabel);
+                    expanded = EditorGUILayout.Foldout(expanded, $"{label.text} ({prop.arraySize})", true, EditorStyles.foldoutHeader);
+                    _ListExpandCache[key] = expanded;
                     GUILayout.FlexibleSpace();
                     if (!attr.IsReadOnly && GUILayout.Button("+ Add Row", EditorStyles.miniButton, GUILayout.Width(72f)))
+                    {
                         prop.InsertArrayElementAtIndex(prop.arraySize);
+                        _ListExpandCache[key] = true;
+                        expanded = true;
+                    }
                 }
+
+                if (!expanded)
+                    return;
 
                 if (columns.Count == 0)
                 {
@@ -430,13 +441,13 @@ namespace FH.Omi.Editor
                 using (new EditorGUILayout.HorizontalScope(EditorStyles.toolbar))
                 {
                     if (attr.ShowIndexLabels)
-                        GUILayout.Label("#", EditorStyles.miniBoldLabel, GUILayout.Width(28f));
+                        GUILayout.Label("#", EditorStyles.boldLabel, GUILayout.Width(28f));
                     foreach (var col in columns)
                     {
                         if (col.Width > 0)
-                            GUILayout.Label(col.Header, EditorStyles.miniBoldLabel, GUILayout.Width(col.Width));
+                            GUILayout.Label(col.Header, EditorStyles.boldLabel, GUILayout.Width(col.Width));
                         else
-                            GUILayout.Label(col.Header, EditorStyles.miniBoldLabel, GUILayout.MinWidth(60f), GUILayout.ExpandWidth(true));
+                            GUILayout.Label(col.Header, EditorStyles.boldLabel, GUILayout.MinWidth(60f), GUILayout.ExpandWidth(true));
                     }
                     if (!attr.IsReadOnly)
                         GUILayout.Label(GUIContent.none, GUILayout.Width(24f));

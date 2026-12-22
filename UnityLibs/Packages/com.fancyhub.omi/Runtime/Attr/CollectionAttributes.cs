@@ -42,6 +42,7 @@ namespace FH.Omi
 #if UNITY_EDITOR
         public bool ShowIndexLabels = false;
         public bool IsReadOnly = false;
+        public bool Expanded = true;
         public bool ShowPaging = false;
         public int NumberOfItemsPerPage = 10;
         public int MinScrollViewHeight = 0;
@@ -49,6 +50,7 @@ namespace FH.Omi
 #else
         public bool ShowIndexLabels { get => false; set { } }
         public bool IsReadOnly { get => false; set { } }
+        public bool Expanded { get => true; set { } }
         public bool ShowPaging { get => false; set { } }
         public int NumberOfItemsPerPage { get => 10; set { } }
         public int MinScrollViewHeight { get => 0; set { } }
@@ -115,8 +117,10 @@ namespace FH.Omi
 #if UNITY_EDITOR
         public readonly string PaletteName;
         public bool ShowAlpha = true;
+        public bool HDR = false;
 #else
         public bool ShowAlpha { get => true; set { } }
+        public bool HDR { get => false; set { } }
 #endif
 
         public ColorPaletteAttribute(string paletteName = null)

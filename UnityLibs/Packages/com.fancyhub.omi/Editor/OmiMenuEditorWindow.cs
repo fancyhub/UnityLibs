@@ -21,7 +21,7 @@ namespace FH.Omi.Editor
         public bool Expanded = true;
 
         internal SerializedObject SerializedObject;
-        internal MyTargetInfo TargetInfo;
+        internal OmiTargetInfo TargetInfo;
 
         public OmiMenuItem(string name, string fullPath)
         {
@@ -114,6 +114,8 @@ namespace FH.Omi.Editor
         private string _SearchText = string.Empty;
         private Vector2 _MenuScroll;
         private Vector2 _ContentScroll;
+        private GUIStyle _RowLabelStyle;
+        private GUIStyle _ArrowStyle;
 
         protected virtual float MenuWidth => 240f;
         protected virtual bool DrawMenuSearchBar => true;
@@ -125,6 +127,7 @@ namespace FH.Omi.Editor
 
         protected virtual void OnEnable()
         {
+            wantsMouseMove = true;
             ForceMenuTreeRebuild();
         }
 
@@ -146,28 +149,78 @@ namespace FH.Omi.Editor
             if (_MenuTree == null)
                 ForceMenuTreeRebuild();
 
+            _EnsureStyles();
+
             using (new EditorGUILayout.HorizontalScope())
             {
                 _DrawSidebar();
+                _DrawVerticalSplitter();
                 _DrawSelectedContent();
             }
         }
 
+        private void _EnsureStyles()
+        {
+            if (_RowLabelStyle == null)
+            {
+                _RowLabelStyle = new GUIStyle(EditorStyles.label)
+                {
+                    alignment = TextAnchor.MiddleLeft,
+                    fontSize = 12,
+                    padding = new RectOffset(0, 0, 0, 0),
+                    margin = new RectOffset(0, 0, 0, 0),
+                };
+            }
+
+            if (_ArrowStyle == null)
+            {
+                _ArrowStyle = new GUIStyle(EditorStyles.label)
+                {
+                    alignment = TextAnchor.MiddleCenter,
+                    fontSize = 9,
+                    padding = new RectOffset(0, 0, 0, 0),
+                    margin = new RectOffset(0, 0, 0, 0),
+                };
+            }
+        }
+
+        private static void _DrawVerticalSplitter()
+        {
+            Rect rect = GUILayoutUtility.GetRect(1f, 1f, GUILayout.Width(1f), GUILayout.ExpandHeight(true));
+            Color lineColor = EditorGUIUtility.isProSkin ? new Color(0.12f, 0.12f, 0.12f, 1f) : new Color(0.6f, 0.6f, 0.6f, 1f);
+            EditorGUI.DrawRect(rect, lineColor);
+        }
+
         private void _DrawSidebar()
         {
-            using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox, GUILayout.Width(MenuWidth), GUILayout.ExpandHeight(true)))
+            Rect sidebarRect = EditorGUILayout.BeginVertical(GUILayout.Width(MenuWidth), GUILayout.ExpandHeight(true));
+            Color sidebarBg = EditorGUIUtility.isProSkin ? new Color(0.22f, 0.22f, 0.22f, 1f) : new Color(0.82f, 0.82f, 0.82f, 1f);
+            if (Event.current.type == EventType.Repaint)
+                EditorGUI.DrawRect(sidebarRect, sidebarBg);
+
+            if (DrawMenuSearchBar)
             {
-                if (DrawMenuSearchBar)
+                using (new EditorGUILayout.HorizontalScope(new GUIStyle { padding = new RectOffset(6, 6, 6, 6) }))
                 {
                     _SearchText = EditorGUILayout.TextField(_SearchText, EditorStyles.toolbarSearchField);
-                    EditorGUILayout.Space(4f);
+                    if (!string.IsNullOrEmpty(_SearchText))
+                    {
+                        if (GUILayout.Button("x", EditorStyles.miniButton, GUILayout.Width(18f), GUILayout.Height(16f)))
+                        {
+                            _SearchText = string.Empty;
+                            GUI.FocusControl(null);
+                        }
+                    }
                 }
-
-                _MenuScroll = EditorGUILayout.BeginScrollView(_MenuScroll);
-                foreach (var child in _MenuTree.Root.Children)
-                    _DrawMenuItem(child, 0);
-                EditorGUILayout.EndScrollView();
+                _DrawRowDivider(EditorGUILayout.GetControlRect(false, 1f));
             }
+
+            _MenuScroll = EditorGUILayout.BeginScrollView(_MenuScroll, GUIStyle.none, GUI.skin.verticalScrollbar);
+            foreach (var child in _MenuTree.Root.Children)
+                _DrawMenuItem(child, 0);
+            EditorGUILayout.EndScrollView();
+
+            EditorGUILayout.EndVertical();
         }
 
         private void _DrawMenuItem(OmiMenuItem item, int depth)
@@ -179,33 +232,67 @@ namespace FH.Omi.Editor
             bool hasChildren = item.Children.Count > 0;
             bool isSelected = item == _SelectedItem;
 
-            using (new EditorGUILayout.HorizontalScope())
-            {
-                GUILayout.Space(depth * 14f);
+            const float rowHeight = 25f;
+            Rect rowRect = GUILayoutUtility.GetRect(0f, rowHeight, GUILayout.ExpandWidth(true));
+            bool isHover = rowRect.Contains(Event.current.mousePosition);
 
+            if (Event.current.type == EventType.Repaint)
+            {
+                Color bgColor = Color.clear;
+                if (isSelected)
+                {
+                    bgColor = EditorGUIUtility.isProSkin ? new Color(0.30f, 0.30f, 0.30f, 1f) : new Color(0.70f, 0.78f, 0.88f, 1f);
+                }
+                else if (isHover)
+                {
+                    bgColor = EditorGUIUtility.isProSkin ? new Color(0.26f, 0.26f, 0.26f, 1f) : new Color(0.78f, 0.78f, 0.78f, 1f);
+                }
+                else if (hasChildren && item.Expanded && depth == 0)
+                {
+                    bgColor = EditorGUIUtility.isProSkin ? new Color(0.25f, 0.25f, 0.25f, 1f) : new Color(0.79f, 0.79f, 0.79f, 1f);
+                }
+
+                if (bgColor.a > 0f)
+                    EditorGUI.DrawRect(rowRect, bgColor);
+
+                _DrawRowDivider(new Rect(rowRect.x, rowRect.yMax - 1f, rowRect.width, 1f));
+            }
+
+            float indent = 12f + depth * 16f;
+            float arrowWidth = hasChildren ? 22f : 8f;
+            Rect labelRect = new Rect(rowRect.x + indent, rowRect.y, rowRect.width - indent - arrowWidth, rowRect.height);
+            GUI.Label(labelRect, item.Name, _RowLabelStyle);
+
+            if (hasChildren)
+            {
+                Rect arrowRect = new Rect(rowRect.xMax - arrowWidth, rowRect.y, arrowWidth, rowRect.height);
+                GUI.Label(arrowRect, item.Expanded ? "\u25BC" : "\u25B6", _ArrowStyle);
+            }
+
+            if (Event.current.type == EventType.MouseDown && Event.current.button == 0 && isHover)
+            {
                 if (hasChildren)
                 {
-                    Rect foldoutRect = EditorGUILayout.GetControlRect(false, 22f, GUILayout.Width(14f));
-                    item.Expanded = EditorGUI.Foldout(foldoutRect, item.Expanded, GUIContent.none, true);
+                    if (item.TargetObject == null && item.OnDrawGUI == null)
+                        item.Expanded = !item.Expanded;
+                    else
+                    {
+                        _SelectedItem = item;
+                        item.Expanded = !item.Expanded;
+                    }
                 }
                 else
                 {
-                    GUILayout.Space(14f);
-                }
-
-                GUIStyle style = isSelected ? EditorStyles.miniButtonMid : EditorStyles.label;
-                Color prevBg = GUI.backgroundColor;
-                if (isSelected)
-                    GUI.backgroundColor = new Color(0.35f, 0.6f, 0.95f, 1f);
-
-                if (GUILayout.Button(item.Name, style, GUILayout.Height(22f)))
-                {
                     _SelectedItem = item;
-                    if (hasChildren && item.TargetObject == null && item.OnDrawGUI == null)
-                        item.Expanded = !item.Expanded;
                 }
 
-                GUI.backgroundColor = prevBg;
+                GUI.FocusControl(null);
+                Event.current.Use();
+                Repaint();
+            }
+            else if (Event.current.type == EventType.MouseMove && isHover)
+            {
+                Repaint();
             }
 
             if (hasChildren && (item.Expanded || hasSearch))
@@ -213,6 +300,12 @@ namespace FH.Omi.Editor
                 foreach (var child in item.Children)
                     _DrawMenuItem(child, depth + 1);
             }
+        }
+
+        private static void _DrawRowDivider(Rect rect)
+        {
+            Color dividerColor = EditorGUIUtility.isProSkin ? new Color(0.16f, 0.16f, 0.16f, 1f) : new Color(0.70f, 0.70f, 0.70f, 1f);
+            EditorGUI.DrawRect(rect, dividerColor);
         }
 
         private static bool _MatchesSearchRecursive(OmiMenuItem item, string query)
@@ -249,7 +342,7 @@ namespace FH.Omi.Editor
                         if (_SelectedItem.SerializedObject == null || _SelectedItem.TargetInfo == null)
                         {
                             _SelectedItem.SerializedObject = new SerializedObject(_SelectedItem.TargetObject);
-                            _SelectedItem.TargetInfo = new MyTargetInfo(_SelectedItem.TargetObject, _SelectedItem.SerializedObject);
+                            _SelectedItem.TargetInfo = new OmiTargetInfo(_SelectedItem.TargetObject, _SelectedItem.SerializedObject);
                         }
 
                         EditorGUILayout.LabelField(_SelectedItem.Name, EditorStyles.largeLabel);
@@ -257,7 +350,7 @@ namespace FH.Omi.Editor
                         EditorGUILayout.Space(4f);
 
                         _SelectedItem.SerializedObject.Update();
-                        OmiEditorGUI.DrawGroup(_SelectedItem.TargetInfo.Group, _SelectedItem.TargetInfo);
+                        OmiEditorGUI.DrawGroup(_SelectedItem.TargetInfo.RootGroup, _SelectedItem.TargetInfo);
                         _SelectedItem.SerializedObject.ApplyModifiedProperties();
                     }
                     else

@@ -12,7 +12,7 @@ namespace FH.Omi.Editor
     public abstract class OmiEditorWindow : EditorWindow
     {
         private SerializedObject _SerializedObject;
-        private MyTargetInfo _TargetInfo;
+        private OmiTargetInfo _TargetInfo;
         private Vector2 _ScrollPos;
 
         protected virtual float WindowPadding => 8f;
@@ -26,7 +26,7 @@ namespace FH.Omi.Editor
         protected void RebuildTargetInfo()
         {
             _SerializedObject = new SerializedObject(this);
-            _TargetInfo = new MyTargetInfo(this, _SerializedObject);
+            _TargetInfo = new OmiTargetInfo(this, _SerializedObject);
         }
 
         protected virtual void OnGUI()
@@ -51,7 +51,7 @@ namespace FH.Omi.Editor
         protected virtual void DrawOmiWindowContent()
         {
             _SerializedObject.Update();
-            OmiEditorGUI.DrawGroup(_TargetInfo.Group, _TargetInfo);
+            OmiEditorGUI.DrawGroup(_TargetInfo.RootGroup, _TargetInfo);
             _SerializedObject.ApplyModifiedProperties();
         }
 
@@ -68,7 +68,7 @@ namespace FH.Omi.Editor
     {
         private UnityEngine.Object _Target;
         private SerializedObject _SerializedObject;
-        private MyTargetInfo _TargetInfo;
+        private OmiTargetInfo _TargetInfo;
         private Vector2 _ScrollPos;
 
         public static OmiObjectInspectorWindow Open(UnityEngine.Object target, string title = null)
@@ -86,7 +86,7 @@ namespace FH.Omi.Editor
             if (_Target != null)
             {
                 _SerializedObject = new SerializedObject(_Target);
-                _TargetInfo = new MyTargetInfo(_Target, _SerializedObject);
+                _TargetInfo = new OmiTargetInfo(_Target, _SerializedObject);
             }
             else
             {
@@ -107,7 +107,7 @@ namespace FH.Omi.Editor
             using (new EditorGUILayout.VerticalScope(new GUIStyle { padding = new RectOffset(8, 8, 8, 8) }))
             {
                 _SerializedObject.Update();
-                OmiEditorGUI.DrawGroup(_TargetInfo.Group, _TargetInfo);
+                OmiEditorGUI.DrawGroup(_TargetInfo.RootGroup, _TargetInfo);
                 _SerializedObject.ApplyModifiedProperties();
             }
             EditorGUILayout.EndScrollView();

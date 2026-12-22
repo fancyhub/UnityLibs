@@ -13,31 +13,33 @@ namespace FH.Omi.Editor
 {
     public static partial class OmiEditorGUI
     {
-        public static void DrawGroup(GroupNode node, MyTargetInfo targetInfo = null)
+        public static void DrawGroup(OmiGroupNode node, OmiTargetInfo targetInfo = null)
         {
             if (node == null)
                 return;
 
+            if (targetInfo != null && targetInfo.Target != null && node.ConditionAttributes != null)
+            {
+                foreach (var condAttr in node.ConditionAttributes)
+                {
+                    if (condAttr is ShowIfGroupAttribute showIfGroup)
+                    {
+                        if (!OmiMemberResolver.EvaluateCondition(targetInfo.Target, showIfGroup.Condition, showIfGroup.HasValue, showIfGroup.Value))
+                            return;
+                    }
+                    else if (condAttr is HideIfGroupAttribute hideIfGroup)
+                    {
+                        if (OmiMemberResolver.EvaluateCondition(targetInfo.Target, hideIfGroup.Condition, hideIfGroup.HasValue, hideIfGroup.Value))
+                            return;
+                    }
+                }
+            }
+
             GroupAttribute attr = node.GroupAttr;
             if (attr == null)
             {
-                _DrawMemberList(node.Members);
-                _DrawNodeList(node.Children, targetInfo);
+                _DrawLayoutItems(node.Items, targetInfo);
                 return;
-            }
-
-            if (targetInfo != null && targetInfo.Target != null)
-            {
-                if (attr is ShowIfGroupAttribute showIfGroup)
-                {
-                    if (!OmiMemberResolver.EvaluateCondition(targetInfo.Target, showIfGroup.Condition, showIfGroup.HasValue, showIfGroup.Value))
-                        return;
-                }
-                else if (attr is HideIfGroupAttribute hideIfGroup)
-                {
-                    if (OmiMemberResolver.EvaluateCondition(targetInfo.Target, hideIfGroup.Condition, hideIfGroup.HasValue, hideIfGroup.Value))
-                        return;
-                }
             }
 
             float prevLabelWidth = EditorGUIUtility.labelWidth;
@@ -58,13 +60,13 @@ namespace FH.Omi.Editor
 
                     case EGroupStyle.Folder:
                         {
-                            string key = "foldout_expanded";
-                            bool expanded = node.GetUserData<object>(key) is bool b ? b : attr.DefaultExpanded;
+                            string stateKey = _GetGroupStateKey(node, targetInfo, "foldout");
+                            bool expanded = SessionState.GetBool(stateKey, attr.DefaultExpanded);
                             using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
                             {
                                 bool nextExpanded = EditorGUILayout.Foldout(expanded, node.Name, true, EditorStyles.foldoutHeader);
                                 if (nextExpanded != expanded)
-                                    node.SetUserData<object>(key, nextExpanded);
+                                    SessionState.SetBool(stateKey, nextExpanded);
                                 if (nextExpanded)
                                 {
                                     EditorGUI.indentLevel++;
@@ -129,7 +131,7 @@ namespace FH.Omi.Editor
             }
         }
 
-        private static void _DrawGroupInnerContent(GroupNode node, MyTargetInfo targetInfo)
+        private static void _DrawGroupInnerContent(OmiGroupNode node, OmiTargetInfo targetInfo)
         {
             if (node == null)
                 return;
@@ -137,23 +139,22 @@ namespace FH.Omi.Editor
             GroupAttribute attr = node.GroupAttr;
             if (attr == null || !attr.TabChild)
             {
-                _DrawMemberList(node.Members);
-                _DrawNodeList(node.Children, targetInfo);
+                _DrawLayoutItems(node.Items, targetInfo);
                 return;
             }
             var tabs = node.Tabs;
             if (tabs == null || tabs.Length == 0)
             {
-                _DrawMemberList(node.Members);
-                _DrawNodeList(node.Children, targetInfo);
+                _DrawLayoutItems(node.Items, targetInfo);
                 return;
             }
 
-            _DrawMemberList(node.Members);
-            int tabIndex = Mathf.Clamp(node.GetUserData<int>("tab_index"), 0, tabs.Length - 1);
+            _DrawMemberList(node.DirectMembers);
+            string stateKey = _GetGroupStateKey(node, targetInfo, "tab");
+            int tabIndex = Mathf.Clamp(SessionState.GetInt(stateKey, 0), 0, tabs.Length - 1);
             int newIndex = GUILayout.Toolbar(tabIndex, tabs);
             if (newIndex != tabIndex)
-                node.SetUserData("tab_index", newIndex);
+                SessionState.SetInt(stateKey, newIndex);
 
             using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
             {
@@ -161,19 +162,33 @@ namespace FH.Omi.Editor
             }
         }
 
-        private static void _DrawNodeList(List<GroupNode> nodeList, MyTargetInfo targetInfo)
+        private static void _DrawLayoutItems(List<OmiLayoutItem> items, OmiTargetInfo targetInfo)
         {
-            if (nodeList == null)
+            if (items == null)
                 return;
 
-            foreach (var child in nodeList)
-                DrawGroup(child, targetInfo);
+            for (int i = 0; i < items.Count; i++)
+            {
+                var item = items[i];
+                if (item.IsGroup)
+                    DrawGroup(item.Group, targetInfo);
+                else
+                    Draw(item.Member);
+            }
+        }
+
+        private static string _GetGroupStateKey(OmiGroupNode node, OmiTargetInfo targetInfo, string suffix)
+        {
+            string typeName = targetInfo != null && targetInfo.Target != null
+                ? targetInfo.Target.GetType().FullName
+                : "Global";
+            return $"FH.Omi.{typeName}.{node.FullPath}.{suffix}";
         }
 
         public struct GroupBoxHandler : IGUIHandler
         {
             private GroupAttribute _Attr;
-            public GroupBoxHandler(GroupNode node)
+            public GroupBoxHandler(OmiGroupNode node)
             {
                 _Attr = null;
                 if (node == null)
@@ -200,7 +215,7 @@ namespace FH.Omi.Editor
         public struct GroupDirHandler : IGUIHandler
         {
             private GroupAttribute _Attr;
-            public GroupDirHandler(GroupNode node)
+            public GroupDirHandler(OmiGroupNode node)
             {
                 _Attr = null;
                 if (node == null)

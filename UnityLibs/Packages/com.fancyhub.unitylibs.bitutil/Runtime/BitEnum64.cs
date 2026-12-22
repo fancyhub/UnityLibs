@@ -4,11 +4,6 @@
  * Title   : 
  * Desc    : 
 *************************************************************************************/
-
-#if UNITY_EDITOR && ODIN_INSPECTOR
-#define USE_ODIN
-#endif
-
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -338,13 +333,13 @@ namespace FH
 #endif
 
 
-#if USE_ODIN
+#if UNITY_EDITOR && ODIN_INSPECTOR
     public class EdOdinBitEnum64Drawer<T> : Sirenix.OdinInspector.Editor.OdinValueDrawer<BitEnum64<T>> where T : struct, IConvertible
     {
         private static List<(string name, int value)> _enum_name_values;
         protected override void DrawPropertyLayout(GUIContent label)
         {
-            Rect rect = EditorGUILayout.GetControlRect();
+            Rect rect = UnityEditor.EditorGUILayout.GetControlRect();
 
             BitEnum64<T> old_v = ValueEntry.SmartValue;
             Type tar_type = old_v.GetType().GetGenericArguments()[0];

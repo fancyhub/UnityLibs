@@ -19,7 +19,7 @@ namespace FH.Omi.Editor
         private static readonly Dictionary<int, UnityEditor.Editor> _InlineEditorCache = new Dictionary<int, UnityEditor.Editor>();
         private static readonly Dictionary<string, bool> _ObjectFoldoutCache = new Dictionary<string, bool>();
 
-        private static void _DrawSerializedField(MyFieldInfo fieldInfo)
+        private static void _DrawSerializedField(OmiFieldInfo fieldInfo)
         {
             var prop = fieldInfo.SerializedProperty;
             var field = fieldInfo.FieldInfo;
@@ -93,6 +93,23 @@ namespace FH.Omi.Editor
 
         private static bool _TryDrawSpecialSerializedField(SerializedProperty prop, FieldInfo field, GUIContent label, object target)
         {
+            var drawerCtx = new OmiDrawerContext(prop.serializedObject.targetObject, target, field, prop, field.FieldType);
+            if (OmiDrawerRegistry.TryDrawAttributes(field, label, drawerCtx))
+                return true;
+
+            object currentVal = _TryGetFieldValue(field, target);
+            if (OmiDrawerRegistry.TryDrawValue(field.FieldType, label, currentVal, drawerCtx, out object nextVal))
+            {
+                if (!Equals(nextVal, currentVal))
+                {
+                    Undo.RecordObject(prop.serializedObject.targetObject, $"Edit {field.Name}");
+                    field.SetValue(target, nextVal);
+                    EditorUtility.SetDirty(prop.serializedObject.targetObject);
+                    prop.serializedObject.Update();
+                }
+                return true;
+            }
+
             if (_TryDrawAdvancedSerializedField(prop, field, label, target))
                 return true;
 
@@ -180,7 +197,7 @@ namespace FH.Omi.Editor
             return false;
         }
 
-        private static void _DrawNonSerializedField(MyFieldInfo fieldInfo)
+        private static void _DrawNonSerializedField(OmiFieldInfo fieldInfo)
         {
             var field = fieldInfo.FieldInfo;
             object target = fieldInfo.Target.Target;
@@ -232,6 +249,13 @@ namespace FH.Omi.Editor
 
         private static object _DrawObjectValue(GUIContent label, object value, Type type, MemberInfo member, object target, string pathKey = null, UnityEngine.Object rootTarget = null)
         {
+            var drawerCtx = new OmiDrawerContext(rootTarget, target, member, null, type);
+            if (OmiDrawerRegistry.TryDrawAttributes(member, label, drawerCtx))
+                return value;
+
+            if (OmiDrawerRegistry.TryDrawValue(type, label, value, drawerCtx, out object customNext))
+                return customNext;
+
             var dropdown = member.GetCustomAttribute<ValueDropdownAttribute>();
             if (dropdown != null)
             {
@@ -549,7 +573,7 @@ namespace FH.Omi.Editor
             return value;
         }
 
-        private static void _DrawInlineEditor(MyFieldInfo fieldInfo, UnityEngine.Object obj, bool defaultExpanded)
+        private static void _DrawInlineEditor(OmiFieldInfo fieldInfo, UnityEngine.Object obj, bool defaultExpanded)
         {
             string key = $"{fieldInfo.Target.Target.GetInstanceID()}_{fieldInfo.Name}";
             if (!_InlineEditorExpanded.TryGetValue(key, out bool expanded))

@@ -24,7 +24,7 @@ namespace FH.Omi.Editor
             _ActiveSearchFilter = string.IsNullOrWhiteSpace(filter) ? null : filter.Trim();
         }
 
-        public static void Draw(MyMemberInfo info)
+        public static void Draw(OmiMemberInfo info)
         {
             if (info == null || info.Target == null || info.Target.Target == null)
                 return;
@@ -80,9 +80,19 @@ namespace FH.Omi.Editor
                 EditorGUIUtility.labelWidth = labelWidthAttr.Width;
             if (colorAttr != null)
             {
-                Color c = colorAttr.Color;
-                if (!string.IsNullOrEmpty(colorAttr.GetColor) && OmiMemberResolver.TryGetMemberValue(target, colorAttr.GetColor, out object rawColor) && rawColor is Color resolvedColor)
-                    c = resolvedColor;
+                Color c = new Color(colorAttr.R, colorAttr.G, colorAttr.B, colorAttr.A);
+                if (!string.IsNullOrEmpty(colorAttr.GetColor))
+                {
+                    if (colorAttr.GetColor.StartsWith("#"))
+                    {
+                        if (ColorUtility.TryParseHtmlString(colorAttr.GetColor, out Color htmlColor))
+                            c = htmlColor;
+                    }
+                    else if (OmiMemberResolver.TryGetMemberValue(target, colorAttr.GetColor, out object rawColor) && rawColor is Color resolvedColor)
+                    {
+                        c = resolvedColor;
+                    }
+                }
                 GUI.color = c;
             }
 
@@ -90,15 +100,15 @@ namespace FH.Omi.Editor
             {
                 using (new EditorGUI.DisabledScope(disabled))
                 {
-                    if (info is MyFieldInfo fieldInfo)
+                    if (info is OmiFieldInfo fieldInfo)
                     {
                         _DrawFieldInfo(fieldInfo);
                     }
-                    else if (info is MyPropertyInfo propInfo)
+                    else if (info is OmiPropertyInfo propInfo)
                     {
                         _DrawPropertyInfo(propInfo);
                     }
-                    else if (info is MyMethodInfo methodInfo)
+                    else if (info is OmiMethodInfo methodInfo)
                     {
                         _DrawMethodInfo(methodInfo);
                     }
@@ -161,7 +171,7 @@ namespace FH.Omi.Editor
             return false;
         }
 
-        private static void _DrawDetailedInfoBox(MyMemberInfo info, DetailedInfoBoxAttribute attr)
+        private static void _DrawDetailedInfoBox(OmiMemberInfo info, DetailedInfoBoxAttribute attr)
         {
             string key = $"{info.Target.Target.GetInstanceID()}_{info.Name}_{attr.Message}";
             _DetailedInfoExpanded.TryGetValue(key, out bool expanded);
@@ -175,7 +185,7 @@ namespace FH.Omi.Editor
             }
         }
 
-        private static void _DrawMemberList(List<MyMemberInfo> memberList)
+        private static void _DrawMemberList(List<OmiMemberInfo> memberList)
         {
             if (memberList == null)
                 return;
@@ -214,7 +224,7 @@ namespace FH.Omi.Editor
             return tooltipAttr != null ? new GUIContent(text, tooltipAttr.tooltip) : new GUIContent(text);
         }
 
-        private static void _DrawFieldInfo(MyFieldInfo fieldInfo)
+        private static void _DrawFieldInfo(OmiFieldInfo fieldInfo)
         {
             if (fieldInfo.SerializedProperty != null)
             {
@@ -226,7 +236,7 @@ namespace FH.Omi.Editor
             }
         }
 
-        private static void _DrawPropertyInfo(MyPropertyInfo propInfo)
+        private static void _DrawPropertyInfo(OmiPropertyInfo propInfo)
         {
             var prop = propInfo.PropertyInfo;
             if (!prop.CanRead)
@@ -265,7 +275,7 @@ namespace FH.Omi.Editor
             }
         }
 
-        private static void _DrawMethodInfo(MyMethodInfo methodInfo)
+        private static void _DrawMethodInfo(OmiMethodInfo methodInfo)
         {
             var method = methodInfo.MethodInfo;
             object target = methodInfo.Target.Target;

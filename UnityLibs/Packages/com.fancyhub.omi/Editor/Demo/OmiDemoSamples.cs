@@ -172,10 +172,10 @@ namespace FH.Omi.Editor.Demo
         public string quality = "High";
 
         [PreviewField(64f, ObjectFieldAlignment.Left)]
-        public Texture2D icon;
+        public Texture2D icon = null;
 
         [InlineEditor(expanded: true)]
-        public OmiDemoInlineAsset inlineConfig;
+        public OmiDemoInlineAsset inlineConfig = null;
 
         [FolderPath]
         public string folderPath = "Assets";
@@ -353,10 +353,10 @@ namespace FH.Omi.Editor.Demo
         public Color accentColor = new Color(0.13f, 0.59f, 0.95f, 1f);
 
         [AssetsOnly]
-        public Texture2D assetOnlyTexture;
+        public Texture2D assetOnlyTexture = null;
 
         [AssetSelector]
-        public Material selectedMaterial;
+        public Material selectedMaterial = null;
 
         [AssetList(Path = "Assets")]
         public List<ScriptableObject> projectAssets = new List<ScriptableObject>();
