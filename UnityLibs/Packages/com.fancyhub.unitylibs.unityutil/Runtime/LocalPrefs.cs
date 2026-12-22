@@ -35,7 +35,7 @@ namespace FH
             if (useUnity)
                 _Backend = new UnityPlayerPrefsBackend();
             else
-                _Backend = new FileLocalPrefsBackend("UserData/SS/AA/a.json");
+                _Backend = new FileLocalPrefsBackend(null);
         }
 
         public static string UserId => _UserId;
